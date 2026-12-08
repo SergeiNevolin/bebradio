@@ -98,6 +98,11 @@ export default function StreamSettingsModal({
               type="text"
               placeholder="Исполнитель"
               value={filterArtist}
+              autoComplete="off"
+              autoCorrect="off"
+              autoCapitalize="sentences"
+              spellCheck={false}
+              name="stream_filter_artist"
               onChange={(e) => setFilterArtist(e.target.value)}
               style={{ width: '100%', marginBottom: 8 }}
               aria-label="Фильтр по исполнителю"
@@ -106,6 +111,11 @@ export default function StreamSettingsModal({
               type="text"
               placeholder="Название"
               value={filterTitle}
+              autoComplete="off"
+              autoCorrect="off"
+              autoCapitalize="sentences"
+              spellCheck={false}
+              name="stream_filter_title"
               onChange={(e) => setFilterTitle(e.target.value)}
               style={{ width: '100%', marginBottom: 8 }}
               aria-label="Фильтр по названию"
@@ -114,6 +124,11 @@ export default function StreamSettingsModal({
               type="text"
               placeholder="Имя загрузившего"
               value={filterOwner}
+              autoComplete="off"
+              autoCorrect="off"
+              autoCapitalize="sentences"
+              spellCheck={false}
+              name="stream_filter_owner"
               onChange={(e) => setFilterOwner(e.target.value)}
               style={{ width: '100%', marginBottom: 8 }}
               aria-label="Фильтр по загрузившему"
@@ -122,6 +137,11 @@ export default function StreamSettingsModal({
               type="text"
               placeholder="Свободный текст"
               value={filterQ}
+              autoComplete="off"
+              autoCorrect="off"
+              autoCapitalize="off"
+              spellCheck={false}
+              name="stream_filter_q"
               onChange={(e) => setFilterQ(e.target.value)}
               style={{ width: '100%' }}
               aria-label="Фильтр по тексту"

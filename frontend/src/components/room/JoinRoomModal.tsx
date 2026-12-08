@@ -53,6 +53,11 @@ export default function JoinRoomModal({ onClose, onLocked }: JoinRoomModalProps)
             type="text"
             autoFocus
             placeholder="e.g. ABC123"
+            autoComplete="off"
+            autoCorrect="off"
+            autoCapitalize="characters"
+            spellCheck={false}
+            name="room_code"
             value={joinCode}
             onChange={(e) => setJoinCode(e.target.value)}
             onKeyDown={(e) => e.key === 'Enter' && handleJoin()}

@@ -95,6 +95,11 @@ function Chat({ messages, onSend, currentUserId, onSelectUser }: ChatProps) {
         <input
           type="text"
           placeholder="Type a message..."
+          autoComplete="off"
+          autoCorrect="off"
+          autoCapitalize="sentences"
+          spellCheck={false}
+          name="chat_message"
           value={text}
           onChange={(e) => setText(e.target.value)}
           maxLength={500}

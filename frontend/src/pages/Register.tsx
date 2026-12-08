@@ -40,6 +40,10 @@ export default function Register() {
           placeholder="Email"
           value={email}
           onChange={(e) => setEmail(e.target.value)}
+          autoComplete="email"
+          autoCorrect="off"
+          autoCapitalize="none"
+          spellCheck={false}
           required
         />
         <input
@@ -47,6 +51,10 @@ export default function Register() {
           placeholder="Username"
           value={username}
           onChange={(e) => setUsername(e.target.value)}
+          autoComplete="username"
+          autoCorrect="off"
+          autoCapitalize="none"
+          spellCheck={false}
           required
           minLength={2}
           maxLength={30}
@@ -56,6 +64,7 @@ export default function Register() {
           placeholder="Password"
           value={password}
           onChange={(e) => setPassword(e.target.value)}
+          autoComplete="new-password"
           required
           minLength={6}
         />

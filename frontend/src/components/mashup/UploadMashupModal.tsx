@@ -78,6 +78,11 @@ export default function UploadMashupModal({ onClose, onUploaded }: UploadMashupM
             placeholder="Track title"
             value={title}
             disabled={busy}
+            autoComplete="off"
+            autoCorrect="off"
+            autoCapitalize="sentences"
+            spellCheck={false}
+            name="mashup_title"
             onChange={(e) => setTitle(e.target.value)}
             style={{ width: '100%', marginTop: 6, marginBottom: 14 }}
           />
@@ -89,6 +94,11 @@ export default function UploadMashupModal({ onClose, onUploaded }: UploadMashupM
             placeholder="Artist (optional)"
             value={artist}
             disabled={busy}
+            autoComplete="off"
+            autoCorrect="off"
+            autoCapitalize="sentences"
+            spellCheck={false}
+            name="mashup_artist"
             onChange={(e) => setArtist(e.target.value)}
             style={{ width: '100%', marginTop: 6, marginBottom: 14 }}
           />

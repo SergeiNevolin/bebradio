@@ -94,6 +94,11 @@ export default function EditMashupModal({
                   className={styles.input}
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
+                  autoComplete="off"
+                  autoCorrect="off"
+                  autoCapitalize="sentences"
+                  spellCheck={false}
+                  name="mashup_title"
                   maxLength={200}
                 />
               </label>
@@ -104,6 +109,11 @@ export default function EditMashupModal({
                   className={styles.input}
                   value={artist}
                   onChange={(e) => setArtist(e.target.value)}
+                  autoComplete="off"
+                  autoCorrect="off"
+                  autoCapitalize="sentences"
+                  spellCheck={false}
+                  name="mashup_artist"
                   maxLength={200}
                 />
               </label>

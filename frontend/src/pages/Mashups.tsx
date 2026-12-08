@@ -451,9 +451,15 @@ export default function Mashups() {
           </h2>
           <div className={styles.allTools}>
             <input
+              type="search"
               value={q}
               onChange={(e) => setQ(e.target.value)}
               placeholder="Найти мешап…"
+              autoComplete="off"
+              autoCorrect="off"
+              autoCapitalize="off"
+              spellCheck={false}
+              name="mashup_search"
               aria-label="Найти мешап"
               className={styles.allSearch}
             />

@@ -28,6 +28,9 @@ export default function RoomPasswordGate({
           type="password"
           autoFocus
           placeholder="Room password"
+          autoComplete="off"
+          autoCorrect="off"
+          autoCapitalize="none"
           value={passwordInput}
           onChange={(e) => setPasswordInput(e.target.value)}
           onKeyDown={(e) => e.key === 'Enter' && onUnlock()}

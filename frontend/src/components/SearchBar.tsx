@@ -77,9 +77,17 @@ export default function SearchBar() {
         <path d="M10.5 10.5 14 14" strokeLinecap="round" />
       </svg>
       <input
-        type="text"
+        type="search"
         className={styles.searchBarInput}
         placeholder="Поиск..."
+        autoComplete="off"
+        autoCorrect="off"
+        autoCapitalize="off"
+        spellCheck={false}
+        data-lpignore="true"
+        data-form-type="other"
+        name="search"
+        aria-label="Поиск"
         value={query}
         onChange={(e) => {
           setQuery(e.target.value)

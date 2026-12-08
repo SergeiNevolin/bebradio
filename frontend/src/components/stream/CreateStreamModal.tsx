@@ -38,6 +38,11 @@ export default function CreateStreamModal({ onClose }: { onClose: () => void }) 
             autoFocus
             placeholder="Нонстоп-мешапы"
             value={name}
+            autoComplete="off"
+            autoCorrect="off"
+            autoCapitalize="sentences"
+            spellCheck={false}
+            name="stream_name"
             onChange={(e) => setName(e.target.value)}
             onKeyDown={(e) => e.key === 'Enter' && handleCreate()}
             style={{ width: '100%', marginTop: 6 }}

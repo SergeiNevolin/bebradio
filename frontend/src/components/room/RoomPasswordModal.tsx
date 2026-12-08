@@ -40,6 +40,9 @@ export default function RoomPasswordModal({ code, onClose }: { code: string; onC
             type="password"
             autoFocus
             placeholder="Room password"
+            autoComplete="off"
+            autoCorrect="off"
+            autoCapitalize="none"
             value={promptPassword}
             onChange={(e) => setPromptPassword(e.target.value)}
             onKeyDown={(e) => e.key === 'Enter' && submitPassword()}

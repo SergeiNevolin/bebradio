@@ -74,6 +74,9 @@ export default function RoomSettingsModal({
             <input
               type="password"
               placeholder={room?.has_password ? 'New password' : 'Set a password'}
+              autoComplete="off"
+              autoCorrect="off"
+              autoCapitalize="none"
               value={settingsPassword}
               onChange={(e) => setSettingsPassword(e.target.value)}
               style={{ width: '100%' }}

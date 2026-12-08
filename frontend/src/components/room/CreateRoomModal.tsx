@@ -43,6 +43,11 @@ export default function CreateRoomModal({ onClose }: { onClose: () => void }) {
             value={roomName}
             onChange={(e) => setRoomName(e.target.value)}
             onKeyDown={(e) => e.key === 'Enter' && handleCreate()}
+            autoComplete="off"
+            autoCorrect="off"
+            autoCapitalize="off"
+            spellCheck={false}
+            name="room_name"
             style={{ width: '100%', marginTop: 6, marginBottom: 14 }}
           />
           <label className="toggle-label" htmlFor="create-room-password">Password (optional)</label>
@@ -53,6 +58,9 @@ export default function CreateRoomModal({ onClose }: { onClose: () => void }) {
             value={roomPassword}
             onChange={(e) => setRoomPassword(e.target.value)}
             onKeyDown={(e) => e.key === 'Enter' && handleCreate()}
+            autoComplete="off"
+            autoCorrect="off"
+            autoCapitalize="none"
             style={{ width: '100%', marginTop: 6 }}
           />
           <p style={{ marginTop: 8, fontSize: 13, opacity: 0.7 }}>

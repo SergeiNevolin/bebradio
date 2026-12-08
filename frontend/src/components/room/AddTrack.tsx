@@ -297,8 +297,14 @@ function AddTrack({ onAdd, onAddById }: AddTrackProps) {
         <div className={styles.searchWrapper} ref={dropdownRef}>
           <input
             ref={inputRef}
-            type="text"
+            type="search"
             placeholder="Search"
+            autoComplete="off"
+            autoCorrect="off"
+            autoCapitalize="off"
+            spellCheck={false}
+            name="add_track_search"
+            aria-label="Search"
             value={query}
             onChange={(e) => handleQueryChange(e.target.value)}
             onFocus={() => (visible.length > 0 || showNoResults || searching) && setShowDropdown(true)}
