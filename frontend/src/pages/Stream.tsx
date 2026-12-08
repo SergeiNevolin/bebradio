@@ -25,7 +25,6 @@ export default function Stream() {
   const [deleting, setDeleting] = useState(false)
   const [deleteError, setDeleteError] = useState('')
   const [copied, setCopied] = useState(false)
-  const [addingTrack, setAddingTrack] = useState(false)
   const [profileUserId, setProfileUserId] = useState<string | null>(null)
 
   const pauseSharedPlayer = sharedPlayer.pause
@@ -155,7 +154,7 @@ export default function Stream() {
 
       {canManage && (
         <div className={styles.roomSearch}>
-          <AddTrack onAdd={handleAddTrack} onAddById={handleAddMashup} onLoadingChange={setAddingTrack} />
+          <AddTrack onAdd={handleAddTrack} onAddById={handleAddMashup} />
         </div>
       )}
 
@@ -167,7 +166,6 @@ export default function Stream() {
               track={stream.current_track ?? null}
               nextTrack={stream.queue?.[(stream.current_index ?? 0) + 1] ?? null}
               isPlaying={stream.is_playing ?? false}
-              loading={addingTrack}
               position={stream.position ?? 0}
               onPlayback={handlePlayback}
               likes={0}
@@ -185,7 +183,6 @@ export default function Stream() {
             queue={stream.queue ?? []}
             currentIndex={stream.current_index ?? 0}
             searching={stream.radio_searching ?? false}
-            isLoading={addingTrack}
             canImport={false}
             onImport={async () => {}}
           />
