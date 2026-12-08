@@ -109,7 +109,7 @@ export function isOnKaraoke(pathname: string): boolean {
 }
 
 export function isPlayerHiddenPath(pathname: string): boolean {
-  return pathname.startsWith('/room/')
+  return pathname.startsWith('/room/') || pathname.startsWith('/stream/') || pathname === '/streams'
 }
 
 function isPlayerBlocked(pathname: string, karaokeActive: boolean): boolean {
@@ -119,6 +119,9 @@ function isPlayerBlocked(pathname: string, karaokeActive: boolean): boolean {
 function defaultBlockedMessage(pathname: string, karaokeActive: boolean): string {
   if (pathname.startsWith('/room/')) {
     return 'В комнате играет эфир — мешапы слушайте вне комнат'
+  }
+  if (pathname.startsWith('/stream/') || pathname === '/streams') {
+    return 'В потоке играет эфир — мешапы слушайте вне потоков'
   }
   return karaokeActive
     ? 'Сейчас поёт караоке — мешапы послушайте после песни'
