@@ -267,3 +267,37 @@ describe('AddTrack', () => {
     expect(within(disabledDropdown).getByRole('button', { name: 'Add' })).toBeDisabled()
   })
 })
+
+
+describe('AddTrack loading callback', () => {
+  it('fires onLoadingChange true then false around a successful add', async () => {
+    const calls: boolean[] = []
+    const onAdd = vi.fn().mockResolvedValue({ success: true })
+    const { container } = renderWithToast(<AddTrack onAdd={onAdd} onLoadingChange={(l) => calls.push(l)} />)
+    const input = screen.getByPlaceholderText('Search')
+    fireEvent.change(input, { target: { value: 'https://youtube.com/watch?v=123' } })
+    fireEvent.submit(container.querySelector('form')!)
+    await screen.findByText('Added!')
+    expect(calls).toEqual([true, false])
+  })
+
+  it('fires onLoadingChange false again when the add fails', async () => {
+    const calls: boolean[] = []
+    const onAdd = vi.fn().mockResolvedValue({ success: false, error: 'Nope' })
+    const { container } = renderWithToast(<AddTrack onAdd={onAdd} onLoadingChange={(l) => calls.push(l)} />)
+    const input = screen.getByPlaceholderText('Search')
+    fireEvent.change(input, { target: { value: 'https://youtube.com/watch?v=bad' } })
+    fireEvent.submit(container.querySelector('form')!)
+    await waitFor(() => expect(calls).toEqual([true, false]))
+  })
+
+  it('fires onLoadingChange false even if the add rejects', async () => {
+    const calls: boolean[] = []
+    const onAdd = vi.fn().mockRejectedValue(new Error('boom'))
+    const { container } = renderWithToast(<AddTrack onAdd={onAdd} onLoadingChange={(l) => calls.push(l)} />)
+    const input = screen.getByPlaceholderText('Search')
+    fireEvent.change(input, { target: { value: 'https://youtube.com/watch?v=123' } })
+    fireEvent.submit(container.querySelector('form')!)
+    await waitFor(() => expect(calls).toEqual([true, false]))
+  })
+})

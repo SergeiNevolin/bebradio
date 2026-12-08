@@ -46,6 +46,8 @@ interface AddTrackProps {
   onAdd: (url: string) => Promise<{ success: boolean; error?: string }>
   /** Add a library track (mashup today) by id. Absent → YouTube-only UI. */
   onAddById?: (trackId: string) => Promise<{ success: boolean; error?: string }>
+  /** Fired while a track is being added (input disabled, player/queue show a loading hint). */
+  onLoadingChange?: (loading: boolean) => void
 }
 
 function isUrl(text: string): boolean {
@@ -82,7 +84,7 @@ function toMashupRow(m: Track): UnifiedResult {
   }
 }
 
-function AddTrack({ onAdd, onAddById }: AddTrackProps) {
+function AddTrack({ onAdd, onAddById, onLoadingChange }: AddTrackProps) {
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState<SearchFilter>('all')
   const [youtube, setYoutube] = useState<UnifiedResult[]>([])
@@ -192,27 +194,41 @@ function AddTrack({ onAdd, onAddById }: AddTrackProps) {
 
   const addTrack = async (url: string) => {
     setAdding(true)
-    const res = await onAdd(url)
-    if (res.success) {
-      resetAfterAdd()
-      showToast('Added!')
-    } else {
-      showToast(res.error || 'Failed to add track', 'error')
+    onLoadingChange?.(true)
+    try {
+      const res = await onAdd(url)
+      if (res.success) {
+        resetAfterAdd()
+        showToast('Added!')
+      } else {
+        showToast(res.error || 'Failed to add track', 'error')
+      }
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Failed to add track', 'error')
+    } finally {
+      setAdding(false)
+      onLoadingChange?.(false)
     }
-    setAdding(false)
   }
 
   const addMashup = async (id: string) => {
     if (!onAddById || adding) return
     setAdding(true)
-    const res = await onAddById(id)
-    if (res.success) {
-      resetAfterAdd()
-      showToast('Added!')
-    } else {
-      showToast(res.error || 'Failed to add track', 'error')
+    onLoadingChange?.(true)
+    try {
+      const res = await onAddById(id)
+      if (res.success) {
+        resetAfterAdd()
+        showToast('Added!')
+      } else {
+        showToast(res.error || 'Failed to add track', 'error')
+      }
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Failed to add track', 'error')
+    } finally {
+      setAdding(false)
+      onLoadingChange?.(false)
     }
-    setAdding(false)
   }
 
   const select = async (result: UnifiedResult) => {

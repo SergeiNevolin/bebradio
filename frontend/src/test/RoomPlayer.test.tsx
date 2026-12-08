@@ -528,3 +528,19 @@ describe('Player gapless playback', () => {
     }
   })
 })
+
+
+describe('RoomPlayer loading state', () => {
+  it('shows a loading indicator instead of the empty hint while a track is being added', () => {
+    render(<RoomPlayer track={null} isPlaying={false} position={0} onPlayback={vi.fn()} {...defaultPlayerProps} loading />)
+    expect(screen.getByText(/loading track/i)).toBeInTheDocument()
+    expect(screen.queryByText('Add a track to start listening together')).not.toBeInTheDocument()
+  })
+
+  it('shows the empty hint again when loading ends', () => {
+    const { rerender } = render(<RoomPlayer track={null} isPlaying={false} position={0} onPlayback={vi.fn()} {...defaultPlayerProps} loading />)
+    expect(screen.getByText(/loading track/i)).toBeInTheDocument()
+    rerender(<RoomPlayer track={null} isPlaying={false} position={0} onPlayback={vi.fn()} {...defaultPlayerProps} />)
+    expect(screen.getByText('Add a track to start listening together')).toBeInTheDocument()
+  })
+})

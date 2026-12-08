@@ -161,3 +161,43 @@
     display: none;
   }
 }
+
+.playerLoading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: 32px 0;
+}
+
+.playerLoadingSpinner {
+  width: 22px;
+  height: 22px;
+  border: 2px solid rgba(var(--primary-r),var(--primary-g),var(--primary-b),0.35);
+  border-top-color: var(--primary);
+  border-radius: 50%;
+  animation: spin 0.7s linear infinite;
+  flex-shrink: 0;
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+.playerLoadingText {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.playerLoadingTitle {
+  color: var(--text);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.playerLoadingHint {
+  color: var(--text-muted);
+  font-size: 13px;
+  line-height: 1.4;
+}

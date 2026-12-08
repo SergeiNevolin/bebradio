@@ -28,6 +28,7 @@ export default function Room() {
   const [showSettings, setShowSettings] = useState(false)
   const [settingsPassword, setSettingsPassword] = useState('')
   const [deleting, setDeleting] = useState(false)
+  const [addingTrack, setAddingTrack] = useState(false)
   const [deleteError, setDeleteError] = useState('')
   const [copied, setCopied] = useState(false)
   const [profileUserId, setProfileUserId] = useState<string | null>(null)
@@ -196,7 +197,7 @@ export default function Room() {
 
       {canAddTrack && (
         <div className={styles.roomSearch}>
-          <AddTrack onAdd={handleAddTrack} onAddById={handleAddMashup} />
+          <AddTrack onAdd={handleAddTrack} onAddById={handleAddMashup} onLoadingChange={setAddingTrack} />
         </div>
       )}
 
@@ -208,6 +209,7 @@ export default function Room() {
               track={room?.current_track ?? null}
               nextTrack={room?.queue?.[(room?.current_index ?? 0) + 1] ?? null}
               isPlaying={room?.is_playing ?? false}
+              loading={addingTrack}
               position={room?.position ?? 0}
               onPlayback={handlePlayback}
               likes={room?.current_track ? (room.track_votes?.likes ?? 0) : 0}
@@ -224,6 +226,7 @@ export default function Room() {
             queue={room?.queue ?? []}
             currentIndex={room?.current_index ?? 0}
             searching={room?.radio_searching ?? false}
+            isLoading={addingTrack}
             canImport={isAdmin}
             onImport={handleImportQueueTrack}
           />

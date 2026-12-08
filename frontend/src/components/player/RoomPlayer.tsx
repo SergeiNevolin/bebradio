@@ -28,6 +28,8 @@ interface RoomPlayerProps {
   canVote?: boolean
   /** Manual skip button (admin in stream rooms). */
   canSkip?: boolean
+  /** Loading indicator while a new track is being resolved (empty queue). */
+  loading?: boolean
 }
 
 function RoomPlayer({
@@ -45,6 +47,7 @@ function RoomPlayer({
   currentUserId,
   canVote = true,
   canSkip = false,
+  loading = false,
 }: RoomPlayerProps) {
   const onEnded = useCallback(() => onPlayback('next'), [onPlayback])
   // Kept while the hook still accepts it; the server ignores client reports
@@ -114,7 +117,19 @@ function RoomPlayer({
       )}
 
       {!track ? (
-        <div className={styles.playerEmpty}>Add a track to start listening together</div>
+        loading ? (
+          <div className={styles.playerLoading}>
+            <span className={styles.playerLoadingSpinner} aria-hidden="true" />
+            <div className={styles.playerLoadingText}>
+              <div className={styles.playerLoadingTitle}>Loading track…</div>
+              <div className={styles.playerLoadingHint}>
+                The track is being resolved — this can take a few seconds.
+              </div>
+            </div>
+          </div>
+        ) : (
+          <div className={styles.playerEmpty}>Add a track to start listening together</div>
+        )
       ) : (
         <>
           <div className={styles.playerHead}>

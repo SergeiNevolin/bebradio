@@ -8,6 +8,8 @@ interface QueueProps {
   currentIndex: number
   /** Auto-radio is fetching related tracks right now. */
   searching?: boolean
+  /** Caller is mid-add (input in flight): hint that a track is being resolved. */
+  isLoading?: boolean
   /** Admin-only: offer "Save to bebradio" on YouTube tracks. */
   canImport?: boolean
   onImport?: (trackId: string) => Promise<void>
@@ -25,7 +27,7 @@ function sourceLabel(source: Track['source']): string | null {
   return SOURCE_LABELS[source] ?? source
 }
 
-function Queue({ queue, currentIndex, searching = false, canImport = false, onImport }: QueueProps) {
+function Queue({ queue, currentIndex, searching = false, isLoading = false, canImport = false, onImport }: QueueProps) {
   const [importingId, setImportingId] = useState<string | null>(null)
 
   const handleImport = async (trackId: string) => {
@@ -46,6 +48,11 @@ function Queue({ queue, currentIndex, searching = false, canImport = false, onIm
             <span className={styles.queueSearching}>
               <span className={styles.radioSpinner} aria-hidden="true" />
               Radio is finding tracks…
+            </span>
+          ) : isLoading ? (
+            <span className={styles.queueSearching}>
+              <span className={styles.radioSpinner} aria-hidden="true" />
+              Adding track…
             </span>
           ) : (
             'No tracks yet. Add something above.'

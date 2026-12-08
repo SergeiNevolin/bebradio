@@ -143,3 +143,24 @@ describe('Queue', () => {
     })
   })
 })
+
+
+describe('Queue loading state', () => {
+  it('shows an adding-track hint instead of the empty hint while a track is being added', () => {
+    render(<Queue queue={[]} currentIndex={0} isLoading />)
+    expect(screen.getByText(/adding track/i)).toBeInTheDocument()
+    expect(screen.queryByText('No tracks yet. Add something above.')).not.toBeInTheDocument()
+  })
+
+  it('keeps the empty-state hint when not loading', () => {
+    render(<Queue queue={[]} currentIndex={0} />)
+    expect(screen.getByText('No tracks yet. Add something above.')).toBeInTheDocument()
+    expect(screen.queryByText(/adding track/i)).not.toBeInTheDocument()
+  })
+
+  it('prefers the radio-searching hint when both are active', () => {
+    render(<Queue queue={[]} currentIndex={0} searching isLoading />)
+    expect(screen.getByText(/radio is finding tracks/i)).toBeInTheDocument()
+    expect(screen.queryByText(/adding track/i)).not.toBeInTheDocument()
+  })
+})
