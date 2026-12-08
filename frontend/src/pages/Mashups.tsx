@@ -33,10 +33,23 @@ export default function Mashups() {
   } = usePlayer()
 
   useSeo({
-    title: 'Загружайте и слушайте мешапы онлайн — bebradio',
+    title: 'Мешапы онлайн — слушать, искать и делиться — bebradio',
     description:
-      'Слушайте лучшие мешапы онлайн на bebradio. Находите новые треки, добавляйте их в очередь и делитесь музыкой с друзьями.',
+      'Мешапы онлайн на bebradio: лучшие треки, новые релизы и дружеские подборки. Ищите по названию и исполнителю, ставьте в очередь и делитесь музыкой с друзьями.',
     canonical: 'https://bebradio.ru/mashups',
+    ogImage: 'https://bebradio.ru/cat-loud-sing.png',
+    jsonLd: {
+      '@context': 'https://schema.org',
+      '@type': 'WebApplication',
+      name: 'bebradio — мешапы онлайн',
+      url: 'https://bebradio.ru/mashups',
+      applicationCategory: 'MusicApplication',
+      operatingSystem: 'Web',
+      inLanguage: 'ru-RU',
+      isAccessibleForFree: true,
+      description:
+        'Каталог и поиск мешапов онлайн: новые треки, топ по лайкам и подборки друзей.',
+    },
   })
 
   const [showUpload, setShowUpload] = useState(false)

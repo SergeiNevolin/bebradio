@@ -19,10 +19,23 @@ import styles from './KaraokePage.module.css'
  */
 export default function KaraokePage() {
   useSeo({
-    title: 'Загрузи свою песню в караоке онлайн — bebradio',
+    title: 'Петь караоке онлайн — бесплатно в браузере — bebradio',
     description:
-      'Загрузите свою песню в караоке: вокал отделится автоматически на видеокарте, текст распознается сам, а петь можно прямо в браузере. Бесплатное онлайн-караоке с оценкой попадания в ноты.',
+      'Петь караоке в интернете бесплатно: загрузите песню, вокал отделится автоматически, текст распознается сам. Пойте прямо в браузере, без установки.',
     canonical: 'https://bebradio.ru/karaoke',
+    ogImage: 'https://bebradio.ru/cat-loud-sing.png',
+    jsonLd: {
+      '@context': 'https://schema.org',
+      '@type': 'WebApplication',
+      name: 'bebradio — караоке онлайн',
+      url: 'https://bebradio.ru/karaoke',
+      applicationCategory: 'EntertainmentApplication',
+      operatingSystem: 'Web',
+      inLanguage: 'ru-RU',
+      isAccessibleForFree: true,
+      description:
+        'Бесплатное онлайн-караоке: загрузите песню, текст распознаётся автоматически, пойте прямо в браузере.'
+    }
   })
   const karaokeActive = useKaraoke((s) => s.soundActive)
   const { player } = usePlayer()
