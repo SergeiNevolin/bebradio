@@ -1,8 +1,8 @@
-// Where a track came from. 'youtube' = resolved external URL, 'upload' =
-// user mashup from the library. New providers (spotify, soundcloud, ...)
-// extend this union; queue/room UI must fall back to the raw string for
-// unknown sources instead of hiding them.
-export type TrackSource = 'youtube' | 'upload' | (string & {})
+// Where a track came from. External URL providers ('youtube', 'soundcloud',
+// 'zvuk') resolve through music-service; 'upload' is a user mashup from the
+// library. Queue/room UI must fall back to the raw string for unknown sources
+// instead of hiding them.
+export type TrackSource = 'youtube' | 'soundcloud' | 'zvuk' | 'upload' | (string & {})
 
 export type TrackStatus = 'ready' | 'processing' | 'failed'
 

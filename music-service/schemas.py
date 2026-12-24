@@ -4,6 +4,7 @@ from pydantic import BaseModel, Field
 class QueryRequest(BaseModel):
     query: str
     limit: int = Field(default=5, ge=1, le=20)
+    source: str = "youtube"
 
 
 class ResolveRequest(BaseModel):

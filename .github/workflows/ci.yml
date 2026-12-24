@@ -140,6 +140,7 @@ jobs:
           echo "ADMIN_USERNAME=${{ secrets.ADMIN_USERNAME }}" >> .env
           echo "KARAOKE_ML_SERVICE_URL=${{ secrets.KARAOKE_ML_SERVICE_URL }}" >> .env
           echo "KARAOKE_IMAGE=${{ secrets.KARAOKE_IMAGE }}" >> .env
+          echo "ZVUK_TOKEN=${{ secrets.ZVUK_TOKEN }}" >> .env
 
       - name: Log in to GHCR
         uses: docker/login-action@v3
@@ -183,6 +184,7 @@ jobs:
           echo "KARAOKE_ML_SERVICE_URL=${{ secrets.KARAOKE_ML_SERVICE_URL }}" >> .env
           echo "KARAOKE_IMAGE=${{ secrets.KARAOKE_IMAGE }}" >> .env
           echo "IMAGE_TAG=${{ github.sha }}" >> .env
+          echo "ZVUK_TOKEN=${{ secrets.ZVUK_TOKEN }}" >> .env
 
       - name: Log in to GHCR (караоке-образ тянется оттуда)
         uses: docker/login-action@v3

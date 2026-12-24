@@ -399,6 +399,40 @@ func TestHandleAddToQueueWithExplicitSource(t *testing.T) {
 	}
 }
 
+// Known provider hosts set the source themselves, so picking a SoundCloud or
+// Zvuk search result (or pasting its link) enqueues it without a source hint.
+func TestHandleAddToQueueDetectsExternalProviderHost(t *testing.T) {
+	d := setupTestServer(t)
+	token := registerUser(t, d, "u@test.com", "user", "pass123")
+	roomID := createRoomForQueue(t, d, token, "Queue Room")
+	d.media.ResolveFn = func(url string) (map[string]any, error) {
+		id := "yt1"
+		if strings.Contains(url, "soundcloud.com") {
+			id = "sc1"
+		} else if strings.Contains(url, "zvuk.com") {
+			id = "zv1"
+		}
+		return map[string]any{"id": id, "media_id": "media_" + id, "title": "Song", "duration": float64(180)}, nil
+	}
+
+	for _, tc := range []struct {
+		url, wantSource string
+	}{
+		{"https://soundcloud.com/artist/song", entity.TrackSourceSoundCloud},
+		{"https://zvuk.com/track/42", entity.TrackSourceZvuk},
+	} {
+		qw := postQueue(t, d, roomID, token, map[string]string{"url": tc.url})
+		if qw.Code != 200 {
+			t.Fatalf("%s: expected 200, got %d: %s", tc.wantSource, qw.Code, qw.Body.String())
+		}
+		var added map[string]any
+		json.Unmarshal(qw.Body.Bytes(), &added)
+		if added["source"] != tc.wantSource {
+			t.Errorf("%s: expected source %q, got %v", tc.url, tc.wantSource, added["source"])
+		}
+	}
+}
+
 // The library path ignores the source hint: any ready library row is
 // queueable by id (uploads today, future imports without handler changes).
 func TestHandleAddToQueueLibraryIgnoresSourceHint(t *testing.T) {

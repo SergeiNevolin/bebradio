@@ -24,9 +24,15 @@ func NewClient(baseURL string) *Client {
 	}
 }
 
-func (c *Client) Search(query string, limit int) ([]map[string]any, error) {
-	body := fmt.Sprintf(`{"query":"%s","limit":%d}`, query, limit)
-	resp, err := c.request("POST", "/v1/search", body, 35)
+func (c *Client) Search(source, query string, limit int) ([]map[string]any, error) {
+	if source == "" {
+		source = "youtube"
+	}
+	payload, err := json.Marshal(map[string]any{"source": source, "query": query, "limit": limit})
+	if err != nil {
+		return nil, err
+	}
+	resp, err := c.request("POST", "/v1/search", string(payload), 35)
 	if err != nil {
 		return nil, err
 	}

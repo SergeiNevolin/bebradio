@@ -70,6 +70,7 @@ services:
       - S3_SECRET_KEY=siloadmin
       - S3_BUCKET=music
       - MASHUP_COVER_MAX_SIZE=5242880
+      - ZVUK_TOKEN=${ZVUK_TOKEN:-}
       - BGUTIL_BASE_URL=http://bgutil-provider:4416
     depends_on:
       bgutil-provider:

@@ -334,13 +334,19 @@ type queueResolveError struct {
 
 func (e *queueResolveError) Error() string { return e.msg }
 
-// resolveURLTrack resolves an external URL into a queue entry. source is a
-// hint for forward compat ("" means youtube, the only URL source today).
-// A new URL provider plugs in as a new case here.
+// resolveURLTrack resolves an external URL into a queue entry. Known hosts
+// determine the source themselves; source is a hint for other URLs and ""
+// preserves the old YouTube default.
 func (s *Server) resolveURLTrack(source, rawURL, addedBy string) (*entity.Track, *queueResolveError) {
-	switch source {
-	case "", entity.TrackSourceYouTube:
-		// youtube вЂ” current and only URL-resolved source.
+	effectiveSource := entity.SourceForURL(rawURL)
+	if effectiveSource == "" {
+		if source == "" {
+			source = entity.TrackSourceYouTube
+		}
+		effectiveSource = source
+	}
+	switch effectiveSource {
+	case entity.TrackSourceYouTube, entity.TrackSourceSoundCloud, entity.TrackSourceZvuk:
 	default:
 		return nil, &queueResolveError{code: 400, msg: "Unsupported source"}
 	}
@@ -356,7 +362,7 @@ func (s *Server) resolveURLTrack(source, rawURL, addedBy string) (*entity.Track,
 		return nil, &queueResolveError{code: 400, msg: "Video too long"}
 	}
 
-	track := entity.TrackFromYouTube(info, addedBy)
+	track := entity.TrackFromSource(info, effectiveSource, addedBy)
 	if track.ID == "" {
 		s.log.Error("resolve returned no track id", "url", rawURL)
 		return nil, &queueResolveError{code: 502, msg: "Music service unavailable, try again"}

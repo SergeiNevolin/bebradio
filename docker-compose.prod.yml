@@ -60,6 +60,7 @@ services:
       - S3_BUCKET=${S3_BUCKET:-music}
       - MASHUP_MAX_SIZE=${MASHUP_MAX_SIZE:-62914560}
       - MASHUP_COVER_MAX_SIZE=${MASHUP_COVER_MAX_SIZE:-5242880}
+      - ZVUK_TOKEN=${ZVUK_TOKEN:-}
       - BGUTIL_BASE_URL=http://bgutil-provider:4416
     depends_on:
       bgutil-provider:

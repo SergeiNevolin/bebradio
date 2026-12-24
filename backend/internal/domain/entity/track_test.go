@@ -171,3 +171,34 @@ func TestTrackFromYouTubeFloatDuration(t *testing.T) {
 		t.Errorf("expected duration 300 from float64, got %d", track.Duration)
 	}
 }
+
+func TestSourceForURL(t *testing.T) {
+	for rawURL, want := range map[string]string{
+		"https://soundcloud.com/artist/song":  TrackSourceSoundCloud,
+		"https://on.soundcloud.com/abc":       TrackSourceSoundCloud,
+		"https://zvuk.com/track/42":           TrackSourceZvuk,
+		"https://www.zvuk.com/track/42":       TrackSourceZvuk,
+		"https://sber.fm/track/42":            TrackSourceZvuk,
+		"https://youtu.be/x":                  TrackSourceYouTube,
+		"https://www.youtube.com/watch?v=x":   TrackSourceYouTube,
+		"https://music.youtube.com/watch?v=x": TrackSourceYouTube,
+		"https://open.spotify.com/track/x":    "",
+		"not a url":                           "",
+	} {
+		if got := SourceForURL(rawURL); got != want {
+			t.Errorf("SourceForURL(%q) = %q, want %q", rawURL, got, want)
+		}
+	}
+}
+
+func TestTrackFromSourceKeepsProvider(t *testing.T) {
+	info := map[string]any{"id": "t1", "media_id": "media_t1", "title": "Song", "duration": 180.0}
+
+	track := TrackFromSource(info, TrackSourceSoundCloud, "Bob")
+	if track.Source != TrackSourceSoundCloud {
+		t.Errorf("expected soundcloud source, got %q", track.Source)
+	}
+	if track.Title != "Song" || track.Duration != 180 {
+		t.Errorf("unexpected track: %+v", track)
+	}
+}

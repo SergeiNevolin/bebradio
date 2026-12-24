@@ -17,6 +17,8 @@ interface QueueProps {
 // to the raw string so new providers show up without UI changes.
 const SOURCE_LABELS: Record<string, string> = {
   youtube: 'YouTube',
+  soundcloud: 'SoundCloud',
+  zvuk: 'Звук',
   upload: 'Mashup',
 }
 

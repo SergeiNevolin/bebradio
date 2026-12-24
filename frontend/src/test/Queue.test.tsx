@@ -94,10 +94,14 @@ describe('Queue', () => {
     const mixed: Track[] = [
       { ...tracks[0], source: 'youtube' },
       { ...tracks[1], source: 'upload' },
+      { ...tracks[2], source: 'soundcloud' },
+      { ...tracks[0], id: 'zvuk-1', source: 'zvuk' },
     ]
     render(<Queue queue={mixed} currentIndex={0} />)
     expect(screen.getByText('YouTube')).toBeInTheDocument()
     expect(screen.getByText('Mashup')).toBeInTheDocument()
+    expect(screen.getByText('SoundCloud')).toBeInTheDocument()
+    expect(screen.getByText('Звук')).toBeInTheDocument()
   })
 
   it('falls back to the raw source string for future providers', () => {

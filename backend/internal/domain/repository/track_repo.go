@@ -59,7 +59,7 @@ type TrackRepository interface {
 }
 
 type MediaClient interface {
-	Search(query string, limit int) ([]map[string]any, error)
+	Search(source, query string, limit int) ([]map[string]any, error)
 	Resolve(url string) (map[string]any, error)
 	Download(sourceURL, mediaID string) (map[string]any, error)
 	Ensure(items []map[string]any) ([]string, error)

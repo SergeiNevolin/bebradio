@@ -53,7 +53,10 @@ def create_app(service: MediaService) -> FastAPI:
 
     @router.post("/search")
     async def search(request: QueryRequest):
-        return await service.search(request.query.strip(), request.limit)
+        try:
+            return await service.search(request.query.strip(), request.limit, request.source)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
 
     @router.post("/resolve")
     async def resolve(request: ResolveRequest):
@@ -241,7 +244,6 @@ def _stream_response(filename: str, size: int, request: Request, opener):
         "Content-Length": str(end - start + 1),
     }
     return StreamingResponse(opener(start, end), status_code=206, media_type=media_type, headers=headers)
-
 
 
 

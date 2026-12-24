@@ -1,14 +1,16 @@
 package entity
 
 import (
+	"net/url"
 	"strconv"
+	"strings"
 	"time"
 )
 
-// Track sources: "youtube" for resolved YouTube entries, "upload" for
-// user-uploaded files transcoded by music-service. One model backs both the
-// room queue and the standalone library: a queue row is just a track with
-// room_id set, a library row has room_id NULL.
+// Track sources: "youtube", "soundcloud" and "zvuk" for resolved external
+// URLs, "upload" for user-uploaded files transcoded by music-service. One
+// model backs both the room queue and the standalone library: a queue row is
+// just a track with room_id set, a library row has room_id NULL.
 //
 // Adding a new source (e.g. "spotify", "soundcloud") means:
 //  1. adding a TrackSource* constant here,
@@ -17,8 +19,10 @@ import (
 //  3. no changes to playback, votes or persistence: they key off IDs,
 //     StreamURL and queue order only.
 const (
-	TrackSourceYouTube = "youtube"
-	TrackSourceUpload  = "upload"
+	TrackSourceYouTube    = "youtube"
+	TrackSourceSoundCloud = "soundcloud"
+	TrackSourceZvuk       = "zvuk"
+	TrackSourceUpload     = "upload"
 
 	TrackStatusReady      = "ready"
 	TrackStatusProcessing = "processing"
@@ -78,10 +82,36 @@ type Track struct {
 	CoverUpdatedAt *time.Time `json:"-"`
 }
 
-func TrackFromYouTube(info map[string]any, addedBy string) *Track {
+// SourceForURL returns the known URL-resolved source for rawURL, or "" when
+// the host is not one of the providers with a dedicated UI source.
+func SourceForURL(rawURL string) string {
+	parsed, err := url.Parse(strings.TrimSpace(rawURL))
+	if err != nil {
+		return ""
+	}
+	host := strings.ToLower(parsed.Hostname())
+	switch {
+	case host == "soundcloud.com" || strings.HasSuffix(host, ".soundcloud.com"):
+		return TrackSourceSoundCloud
+	case host == "zvuk.com" || strings.HasSuffix(host, ".zvuk.com") ||
+		host == "sber.fm" || strings.HasSuffix(host, ".sber.fm"):
+		return TrackSourceZvuk
+	case host == "youtu.be" || host == "youtube.com" || strings.HasSuffix(host, ".youtube.com") ||
+		host == "youtube-nocookie.com" || strings.HasSuffix(host, ".youtube-nocookie.com"):
+		return TrackSourceYouTube
+	default:
+		return ""
+	}
+}
+
+// TrackFromSource builds a queue row from a music-service resolve result.
+func TrackFromSource(info map[string]any, source, addedBy string) *Track {
+	if source == "" {
+		source = TrackSourceYouTube
+	}
 	return &Track{
 		ID:        getString(info, "id", ""),
-		Source:    TrackSourceYouTube,
+		Source:    source,
 		Status:    TrackStatusReady,
 		Title:     getString(info, "title", "Unknown"),
 		Artist:    getString(info, "artist", "Unknown"),
@@ -92,6 +122,10 @@ func TrackFromYouTube(info map[string]any, addedBy string) *Track {
 		MediaID:   getString(info, "media_id", ""),
 		AddedAt:   time.Now(),
 	}
+}
+
+func TrackFromYouTube(info map[string]any, addedBy string) *Track {
+	return TrackFromSource(info, TrackSourceYouTube, addedBy)
 }
 
 // TrackFromUpload builds the "processing" row for a fresh user upload.

@@ -357,9 +357,10 @@ export const api = {
 
   // ── Search ──────────────────────────────────────────────────────────
   // POST /api/search → []map  (raw array, not { results: [] })
-  searchTracks: (query: string) =>
-    request<Array<{ id: string; title: string; artist: string; url: string; thumbnail: string; duration: number }>>(
-      '/api/search', { method: 'POST', body: JSON.stringify({ query }) }
+  // source is one of youtube | soundcloud | zvuk (default youtube).
+  searchTracks: (query: string, source: string = 'youtube') =>
+    request<Array<{ id: string; title: string; artist: string; url: string; thumbnail: string; duration: number; source?: string }>>(
+      '/api/search', { method: 'POST', body: JSON.stringify({ query, source }) }
     ),
 
   // ── Users ───────────────────────────────────────────────────────────
@@ -514,4 +515,3 @@ export const api = {
       body: JSON.stringify({ user_id: userId }),
     }),
 }
-

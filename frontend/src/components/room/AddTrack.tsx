@@ -6,36 +6,41 @@ import TrackArt from '../media/TrackArt'
 import type { Track } from '../../types'
 import styles from './AddTrack.module.css'
 
-interface YoutubeHit {
+interface SearchHit {
   id: string
   title: string
   artist: string
   thumbnail: string
   duration: number
   url: string
+  source?: string
 }
 
 // Filters over the single unified result list. To add a source: extend
-// SearchFilter, add a FILTERS entry, fetch it in runSearch and tag its rows;
-// the backend dispatcher (room_handler.go) is symmetric — library sources go
-// by track_id, URL sources by url+source.
-type SearchFilter = 'all' | 'youtube' | 'bebradio'
+// ExternalSource, add a FILTERS entry and fetch it in runSearch; URL-resolved
+// providers need no extra enqueue payload — the backend detects their hosts.
+type ExternalSource = 'youtube' | 'soundcloud' | 'zvuk'
+type SearchFilter = 'all' | ExternalSource | 'bebradio'
+
+const SEARCH_SOURCES: ExternalSource[] = ['youtube', 'soundcloud', 'zvuk']
 
 const FILTERS: Array<{ id: SearchFilter; label: string }> = [
   { id: 'all', label: 'All' },
   { id: 'youtube', label: 'YouTube' },
+  { id: 'soundcloud', label: 'SoundCloud' },
+  { id: 'zvuk', label: 'Звук' },
   { id: 'bebradio', label: 'bebradio' },
 ]
 
 interface UnifiedResult {
   key: string
-  kind: 'youtube' | 'mashup'
+  kind: ExternalSource | 'mashup'
   id: string
   title: string
   artist: string
   thumbnail: string
   duration: number
-  /** YouTube URL to enqueue; '' for library rows (enqueued by id). */
+  /** External URL to enqueue; '' for library rows (enqueued by id). */
   url: string
   ready: boolean
   /** Mashup processing state for the meta line; '' when ready. */
@@ -44,7 +49,7 @@ interface UnifiedResult {
 
 interface AddTrackProps {
   onAdd: (url: string) => Promise<{ success: boolean; error?: string }>
-  /** Add a library track (mashup today) by id. Absent → YouTube-only UI. */
+  /** Add a library track (mashup today) by id. Absent → no bebradio filter. */
   onAddById?: (trackId: string) => Promise<{ success: boolean; error?: string }>
 }
 
@@ -52,10 +57,17 @@ function isUrl(text: string): boolean {
   return /^https?:\/\//.test(text.trim())
 }
 
-function toYoutubeRow(r: YoutubeHit): UnifiedResult {
+const SOURCE_LABELS: Record<UnifiedResult['kind'], string> = {
+  youtube: 'YouTube',
+  soundcloud: 'SoundCloud',
+  zvuk: 'Звук',
+  mashup: 'bebradio',
+}
+
+function toSourceRow(r: SearchHit, source: ExternalSource): UnifiedResult {
   return {
-    key: `yt:${r.id}`,
-    kind: 'youtube',
+    key: `${source}:${r.id}`,
+    kind: source,
     id: r.id,
     title: r.title,
     artist: r.artist,
@@ -85,7 +97,11 @@ function toMashupRow(m: Track): UnifiedResult {
 function AddTrack({ onAdd, onAddById }: AddTrackProps) {
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState<SearchFilter>('all')
-  const [youtube, setYoutube] = useState<UnifiedResult[]>([])
+  const [sourceResults, setSourceResults] = useState<Record<ExternalSource, UnifiedResult[]>>({
+    youtube: [],
+    soundcloud: [],
+    zvuk: [],
+  })
   const [mashups, setMashups] = useState<UnifiedResult[]>([])
   const [searching, setSearching] = useState(false)
   const [searched, setSearched] = useState(false)
@@ -98,8 +114,13 @@ function AddTrack({ onAdd, onAddById }: AddTrackProps) {
   const searchRef = useRef(0)
   const { showToast } = useToast()
 
+  const externalResults = SEARCH_SOURCES.flatMap((source) => sourceResults[source])
   const visible =
-    filter === 'all' ? [...youtube, ...mashups] : filter === 'youtube' ? youtube : mashups
+    filter === 'all'
+      ? [...externalResults, ...mashups]
+      : filter === 'bebradio'
+        ? mashups
+        : sourceResults[filter]
 
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
@@ -111,12 +132,12 @@ function AddTrack({ onAdd, onAddById }: AddTrackProps) {
     return () => document.removeEventListener('mousedown', handleClickOutside)
   }, [])
 
-  // Both providers resolve independently: a slow YouTube lookup must not
+  // All providers resolve independently: a slow lookup must not
   // hold back instant library hits (each completion re-renders on its own).
   const runSearch = useCallback((q: string) => {
     const trimmed = q.trim()
     if (!trimmed || isUrl(trimmed) || trimmed.length < 2) {
-      setYoutube([])
+      setSourceResults({ youtube: [], soundcloud: [], zvuk: [] })
       setMashups([])
       setShowDropdown(false)
       setSearched(false)
@@ -128,7 +149,7 @@ function AddTrack({ onAdd, onAddById }: AddTrackProps) {
     setShowDropdown(true)
     setActiveIndex(-1)
 
-    let pending = onAddById ? 2 : 1
+    let pending = SEARCH_SOURCES.length + (onAddById ? 1 : 0)
     const settleOne = () => {
       if (reqId !== searchRef.current) return
       pending -= 1
@@ -138,14 +159,23 @@ function AddTrack({ onAdd, onAddById }: AddTrackProps) {
       }
     }
 
-    api.searchTracks(trimmed).then(
-      (hits) => {
-        if (reqId === searchRef.current) setYoutube(hits.map(toYoutubeRow))
-      },
-      () => {
-        if (reqId === searchRef.current) setYoutube([])
-      },
-    ).finally(settleOne)
+    SEARCH_SOURCES.forEach((source) => {
+      api.searchTracks(trimmed, source).then(
+        (hits) => {
+          if (reqId === searchRef.current) {
+            setSourceResults((prev) => ({
+              ...prev,
+              [source]: hits.map((hit) => toSourceRow(hit, source)),
+            }))
+          }
+        },
+        () => {
+          if (reqId === searchRef.current) {
+            setSourceResults((prev) => ({ ...prev, [source]: [] }))
+          }
+        },
+      ).finally(settleOne)
+    })
 
     if (onAddById) {
       api.listTracks(trimmed, 'recent', 8).then(
@@ -169,7 +199,7 @@ function AddTrack({ onAdd, onAddById }: AddTrackProps) {
       setShowDropdown(true)
       searchTimer.current = setTimeout(() => runSearch(value), 400)
     } else {
-      setYoutube([])
+      setSourceResults({ youtube: [], soundcloud: [], zvuk: [] })
       setMashups([])
       setShowDropdown(false)
       setSearching(false)
@@ -178,7 +208,7 @@ function AddTrack({ onAdd, onAddById }: AddTrackProps) {
 
   const resetAfterAdd = () => {
     setQuery('')
-    setYoutube([])
+    setSourceResults({ youtube: [], soundcloud: [], zvuk: [] })
     setMashups([])
     setShowDropdown(false)
     setSearched(false)
@@ -216,7 +246,7 @@ function AddTrack({ onAdd, onAddById }: AddTrackProps) {
   }
 
   const select = async (result: UnifiedResult) => {
-    if (result.kind === 'youtube') {
+    if (result.kind !== 'mashup') {
       setShowDropdown(false)
       setQuery(result.title)
       await addTrack(result.url)
@@ -277,10 +307,10 @@ function AddTrack({ onAdd, onAddById }: AddTrackProps) {
   return (
     <div className={styles.addTrack}>
       <h3>Add Track</h3>
-      {onAddById && (
+      {(
         <div className={styles.filterChips} role="group" aria-label="Search source filter">
           <span className={styles.filterLabel} aria-hidden="true">Filters</span>
-          {FILTERS.map((f) => (
+          {FILTERS.filter((f) => f.id !== 'bebradio' || onAddById).map((f) => (
             <button
               key={f.id}
               type="button"
@@ -348,7 +378,7 @@ function AddTrack({ onAdd, onAddById }: AddTrackProps) {
                     </div>
                   </div>
                   <span className={styles.resultBadge}>
-                    {r.kind === 'youtube' ? 'YouTube' : 'bebradio'}
+                    {SOURCE_LABELS[r.kind]}
                   </span>
                   <button
                     type="button"

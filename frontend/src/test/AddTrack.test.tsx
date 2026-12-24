@@ -7,6 +7,30 @@ function renderWithToast(ui: React.ReactElement) {
   return render(<ToastProvider>{ui}</ToastProvider>)
 }
 
+type MockHit = {
+  id: string
+  title: string
+  artist: string
+  thumbnail: string
+  duration: number
+  url: string
+}
+
+function mockSearchBySource(bySource: Record<string, MockHit[]>, library: unknown[] = []) {
+  return vi.fn().mockImplementation((url: string, init?: RequestInit) => {
+    if (String(url).includes('/api/search')) {
+      let source = 'youtube'
+      try {
+        source = JSON.parse(String(init?.body ?? '{}')).source || 'youtube'
+      } catch {
+        /* test mock: malformed body falls back to youtube */
+      }
+      return Promise.resolve({ ok: true, json: () => Promise.resolve(bySource[source] ?? []) })
+    }
+    return Promise.resolve({ ok: true, json: () => Promise.resolve(library) })
+  })
+}
+
 describe('AddTrack', () => {
   beforeEach(() => {
     vi.restoreAllMocks()
@@ -149,9 +173,11 @@ describe('AddTrack', () => {
     expect(screen.getByRole('group', { name: 'Search source filter' })).toBeInTheDocument()
   })
 
-  it('stays YouTube-only without onAddById', () => {
+  it('shows external source filters without onAddById but hides bebradio', () => {
     renderWithToast(<AddTrack onAdd={vi.fn()} />)
-    expect(screen.queryByRole('group', { name: 'Search source filter' })).not.toBeInTheDocument()
+    expect(screen.getByRole('group', { name: 'Search source filter' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'SoundCloud' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Звук' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'bebradio' })).not.toBeInTheDocument()
   })
 
@@ -164,12 +190,7 @@ describe('AddTrack', () => {
       id: 'm1', title: 'Bootleg', artist: 'DJ A', thumbnail: '',
       duration: 120, url: '/api/tracks/m1/audio', status: 'ready',
     }
-    globalThis.fetch = vi.fn().mockImplementation((url: string) => {
-      if (String(url).includes('/api/search')) {
-        return Promise.resolve({ ok: true, json: () => Promise.resolve([ytHit]) })
-      }
-      return Promise.resolve({ ok: true, json: () => Promise.resolve([mashup]) })
-    })
+    globalThis.fetch = mockSearchBySource({ youtube: [ytHit] }, [mashup])
     renderWithToast(<AddTrack onAdd={vi.fn()} onAddById={vi.fn()} />)
 
     expect(screen.getByRole('button', { name: 'All' })).toHaveAttribute('aria-pressed', 'true')
@@ -184,6 +205,7 @@ describe('AddTrack', () => {
     expect(rows).toHaveLength(2)
     expect(within(dropdown).getByText('YouTube')).toBeInTheDocument()
     expect(within(dropdown).getByText('bebradio')).toBeInTheDocument()
+    expect(screen.getAllByText('Tube Song')).toHaveLength(1)
   })
 
   it('source filters narrow the unified list', async () => {
@@ -195,12 +217,7 @@ describe('AddTrack', () => {
       id: 'm1', title: 'Bootleg', artist: 'DJ A', thumbnail: '',
       duration: 120, url: '/api/tracks/m1/audio', status: 'ready',
     }
-    globalThis.fetch = vi.fn().mockImplementation((url: string) => {
-      if (String(url).includes('/api/search')) {
-        return Promise.resolve({ ok: true, json: () => Promise.resolve([ytHit]) })
-      }
-      return Promise.resolve({ ok: true, json: () => Promise.resolve([mashup]) })
-    })
+    globalThis.fetch = mockSearchBySource({ youtube: [ytHit] }, [mashup])
     renderWithToast(<AddTrack onAdd={vi.fn()} onAddById={vi.fn()} />)
 
     fireEvent.change(screen.getByPlaceholderText('Search'), {
@@ -219,6 +236,54 @@ describe('AddTrack', () => {
     fireEvent.click(screen.getByRole('button', { name: 'All' }))
     expect(screen.getByText('Tube Song')).toBeInTheDocument()
     expect(screen.getByText('Bootleg')).toBeInTheDocument()
+  })
+
+  it('searches SoundCloud and Zvuk, labels hits and adds by URL', async () => {
+    const scHit: MockHit = {
+      id: 'sc1', title: 'Cloud Song', artist: 'Cloud Artist', thumbnail: '',
+      duration: 180, url: 'https://soundcloud.com/artist/cloud-song',
+    }
+    const zvukHit: MockHit = {
+      id: 'z1', title: 'Zvuk Song', artist: 'Zvuk Artist', thumbnail: '',
+      duration: 200, url: 'https://zvuk.com/track/42',
+    }
+    globalThis.fetch = mockSearchBySource({ soundcloud: [scHit], zvuk: [zvukHit] })
+    const onAdd = vi.fn().mockResolvedValue({ success: true })
+    renderWithToast(<AddTrack onAdd={onAdd} onAddById={vi.fn()} />)
+
+    fireEvent.change(screen.getByPlaceholderText('Search'), {
+      target: { value: 'moderat' },
+    })
+
+    expect(await screen.findByText('Cloud Song')).toBeInTheDocument()
+    expect(screen.getByText('Zvuk Song')).toBeInTheDocument()
+    const dropdown = document.querySelector('div[class*="searchDropdown"]') as HTMLElement
+    expect(within(dropdown).getByText('SoundCloud')).toBeInTheDocument()
+    expect(within(dropdown).getByText('Звук')).toBeInTheDocument()
+
+    const bodies = (globalThis.fetch as ReturnType<typeof vi.fn>).mock.calls
+      .filter(([url]) => String(url).includes('/api/search'))
+      .map(([, init]) => JSON.parse(String(init.body)))
+    expect(bodies.map((b) => b.source)).toEqual(['youtube', 'soundcloud', 'zvuk'])
+
+    fireEvent.click(screen.getByRole('button', { name: 'SoundCloud' }))
+    expect(screen.queryByText('Zvuk Song')).not.toBeInTheDocument()
+    fireEvent.click(within(dropdown).getByRole('button', { name: 'Add' }))
+
+    await waitFor(() => {
+      expect(onAdd).toHaveBeenCalledWith('https://soundcloud.com/artist/cloud-song')
+    })
+  })
+
+  it('submits a pasted Zvuk link as a URL', async () => {
+    const onAdd = vi.fn().mockResolvedValue({ success: true })
+    const { container } = renderWithToast(<AddTrack onAdd={onAdd} />)
+
+    const input = screen.getByPlaceholderText('Search')
+    fireEvent.change(input, { target: { value: 'https://zvuk.com/track/42' } })
+    fireEvent.submit(container.querySelector('form')!)
+
+    expect(onAdd).toHaveBeenCalledWith('https://zvuk.com/track/42')
   })
 
   it('adds a mashup by id from the unified list', async () => {

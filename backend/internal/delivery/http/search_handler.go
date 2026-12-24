@@ -2,15 +2,18 @@ package http
 
 import (
 	"encoding/json"
+	"errors"
 	"net/http"
 
+	"github.com/bebradio/backend-go/internal/usecase"
 	"github.com/go-chi/chi/v5"
 )
 
 func (s *Server) handleSearch(w http.ResponseWriter, r *http.Request) {
 	var req struct {
-		Query string `json:"query"`
-		Limit int    `json:"limit"`
+		Query  string `json:"query"`
+		Limit  int    `json:"limit"`
+		Source string `json:"source"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		s.writeError(w, 400, "Invalid request body")
@@ -24,8 +27,12 @@ func (s *Server) handleSearch(w http.ResponseWriter, r *http.Request) {
 		req.Limit = 5
 	}
 
-	results, err := s.search.SearchYouTube(req.Query, req.Limit)
+	results, err := s.search.Search(req.Source, req.Query, req.Limit)
 	if err != nil {
+		if errors.Is(err, usecase.ErrUnsupportedSearchSource) {
+			s.writeError(w, 400, "Unsupported search source")
+			return
+		}
 		s.log.Error("search failed", "error", err, "query", req.Query)
 		s.writeError(w, 500, "Search failed")
 		return

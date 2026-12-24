@@ -241,7 +241,7 @@ func (m *MockStreamRepo) LoadMessages(ref entity.SessionRef) ([]*entity.ChatMess
 }
 
 type MockMediaClient struct {
-	SearchFn            func(query string, limit int) ([]map[string]any, error)
+	SearchFn            func(source, query string, limit int) ([]map[string]any, error)
 	ResolveFn           func(url string) (map[string]any, error)
 	EnsureFn            func(items []map[string]any) ([]string, error)
 	RelatedFn           func(sourceURL string, limit int) ([]string, error)
@@ -273,9 +273,9 @@ func (m *MockMediaClient) UploadTrack(filename string, body io.Reader) (map[stri
 	}, nil
 }
 
-func (m *MockMediaClient) Search(query string, limit int) ([]map[string]any, error) {
+func (m *MockMediaClient) Search(source, query string, limit int) ([]map[string]any, error) {
 	if m.SearchFn != nil {
-		return m.SearchFn(query, limit)
+		return m.SearchFn(source, query, limit)
 	}
 	return nil, nil
 }

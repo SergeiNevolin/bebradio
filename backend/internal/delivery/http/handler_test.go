@@ -48,7 +48,7 @@ func setupTestServer(t *testing.T) *testDeps {
 	roomRepo := repository.NewMockRoomRepo()
 	streamRepo := repository.NewMockStreamRepo()
 	mediaClient := repository.NewMockMediaClient()
-	mediaClient.SearchFn = func(q string, l int) ([]map[string]any, error) {
+	mediaClient.SearchFn = func(source, q string, l int) ([]map[string]any, error) {
 		return []map[string]any{{"title": "Test Video", "media_id": "m1"}}, nil
 	}
 	mediaClient.ResolveFn = func(url string) (map[string]any, error) {
@@ -639,6 +639,41 @@ func TestHandleSearchInvalidBody(t *testing.T) {
 
 	if w.Code != 400 {
 		t.Errorf("expected 400, got %d", w.Code)
+	}
+}
+
+func TestHandleSearchForwardsSource(t *testing.T) {
+	d := setupTestServer(t)
+	var captured string
+	d.media.SearchFn = func(source, q string, l int) ([]map[string]any, error) {
+		captured = source
+		return []map[string]any{{"title": "Hit", "source": source}}, nil
+	}
+
+	body, _ := json.Marshal(map[string]any{"query": "moderat", "source": "soundcloud"})
+	req := httptest.NewRequest("POST", "/api/search", bytes.NewReader(body))
+	req.Header.Set("Content-Type", "application/json")
+	w := httptest.NewRecorder()
+	d.server.Router.ServeHTTP(w, req)
+
+	if w.Code != 200 {
+		t.Fatalf("expected 200, got %d: %s", w.Code, w.Body.String())
+	}
+	if captured != "soundcloud" {
+		t.Errorf("expected soundcloud source forwarded, got %q", captured)
+	}
+}
+
+func TestHandleSearchRejectsUnknownSource(t *testing.T) {
+	d := setupTestServer(t)
+	body, _ := json.Marshal(map[string]any{"query": "query", "source": "spotify"})
+	req := httptest.NewRequest("POST", "/api/search", bytes.NewReader(body))
+	req.Header.Set("Content-Type", "application/json")
+	w := httptest.NewRecorder()
+	d.server.Router.ServeHTTP(w, req)
+
+	if w.Code != 400 {
+		t.Errorf("expected 400 for unknown source, got %d: %s", w.Code, w.Body.String())
 	}
 }
 
