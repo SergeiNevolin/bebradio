@@ -202,14 +202,18 @@ jobs:
           mkdir -p frontend/ssl
           printf '%s\n' "$SSL_KEY" > frontend/ssl/server.key
           printf '%s\n' "$SSL_CERTIFICATE" > frontend/ssl/server.crt
-  
+
       - name: Pull images
         run: docker compose -p bebradio -f docker-compose.prod.yml pull backend frontend music-service karaoke-service
       
       - name: Start new containers
         run: docker compose -p bebradio -f docker-compose.prod.yml up -d
-  
+
       - name: Clean up unused images
+        if: always()
         run: |
-          docker image prune -f
+          # old deploy images stay tagged with IMAGE_TAG=<sha>, so -a is required
+          docker image prune -af
           docker builder prune -af
+          df -h /
+          docker system df
