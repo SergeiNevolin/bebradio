@@ -16,8 +16,8 @@ import (
 )
 
 var reactionEmojis = map[string]bool{
-	"вќ¤пёЏ": true, "рџ”Ґ": true, "рџ‚": true, "рџ‘Ќ": true,
-	"рџЋ‰": true, "рџ®": true, "рџ™Њ": true, "рџ’ѓ": true,
+	"❤️": true, "🔥": true, "😂": true, "👍": true,
+	"🎉": true, "😮": true, "🙌": true, "💃": true,
 }
 
 type Handler struct {
