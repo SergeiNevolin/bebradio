@@ -58,7 +58,7 @@ const THEME_KEY = 'theme'
 export function getStoredTheme(): Theme {
   const stored = localStorage.getItem(THEME_KEY)
   if (stored === 'dark' || stored === 'light') return stored
-  return 'dark'
+  return 'light'
 }
 
 export function applyTheme(theme: Theme) {

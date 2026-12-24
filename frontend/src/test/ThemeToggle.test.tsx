@@ -29,6 +29,12 @@ describe('ThemeToggle', () => {
     expect(screen.getByText('🌙')).toBeInTheDocument()
   })
 
+  it('defaults to light when no theme is stored', () => {
+    render(<ThemeToggle />)
+    expect(screen.getByText('🌙')).toBeInTheDocument()
+    expect(screen.getByTitle('Switch to dark')).toBeInTheDocument()
+  })
+
   it('toggles theme on click', () => {
     localStorage.setItem('theme', 'light')
     render(<ThemeToggle />)
