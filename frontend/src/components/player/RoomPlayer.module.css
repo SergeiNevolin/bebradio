@@ -41,6 +41,7 @@
 .playerInfo {
   flex: 1;
   min-width: 0;
+  overflow: hidden;
 }
 
 .title {
@@ -64,6 +65,9 @@
 .addedBy {
   color: var(--text-muted);
   font-size: 12px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .playerControls {
@@ -128,36 +132,64 @@
   opacity: 0.82;
 }
 
-@media (max-width: 640px) {
+@media (max-width: 768px) {
   .player {
-    padding: 16px;
-    gap: 14px;
+    padding: 14px;
+    gap: 12px;
+    border-radius: 14px;
   }
 
   .playerHead {
-    gap: 14px;
+    gap: 12px;
   }
 
   .playerThumb {
-    width: 76px;
-    height: 76px;
+    width: 72px;
+    height: 72px;
+    border-radius: 10px;
   }
 
   .title {
-    font-size: 16px;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
+    font-size: 17px;
+    line-height: 1.25;
+    overflow-wrap: anywhere;
     white-space: normal;
   }
 
   .artist {
     font-size: 13px;
-    white-space: normal;
+    margin-bottom: 4px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .addedBy {
+    font-size: 11px;
   }
 
   .playerControls {
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
+    gap: 8px;
   }
 
   .playerControlsGap {
     display: none;
+  }
+
+  /* Пропуск и громкость в одну строку: меньше высоты у плеера, обе кнопки под большим пальцем. */
+  .playerChip {
+    min-height: 40px;
+    padding: 8px 12px;
+    flex-shrink: 0;
+  }
+
+  .playerUnlock {
+    padding: 16px;
+    font-size: 14px;
   }
 }

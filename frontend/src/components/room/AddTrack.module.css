@@ -6,10 +6,35 @@
   margin-bottom: 8px;
 }
 
+.addTrackHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
 .addTrack h3 {
   font-size: 16px;
   font-weight: 600;
-  margin-bottom: 12px;
+  margin: 0;
+}
+
+.mobileToggle {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 8px 12px;
+  border: 1px solid rgba(var(--primary-r), var(--primary-g), var(--primary-b), 0.35);
+  border-radius: 999px;
+  background: rgba(var(--primary-r), var(--primary-g), var(--primary-b), 0.09);
+  color: var(--primary);
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .filterChips {
@@ -223,4 +248,89 @@
 
 @keyframes spin {
   to { transform: rotate(360deg); }
+}
+
+/*
+ * Телефон/планшет: поиск трека — раскрывающаяся панель. В свёрнутом виде
+ * это одна строка, поэтому плеер и чат остаются на первом экране.
+ */
+@media (max-width: 768px) {
+  .addTrack {
+    padding: 14px;
+    border-radius: 14px;
+    margin-bottom: 0;
+  }
+
+  .addTrackHead {
+    margin-bottom: 10px;
+  }
+
+  .mobileToggle {
+    display: inline-flex;
+  }
+
+  .collapsible .addTrackHead {
+    margin-bottom: 0;
+  }
+
+  .collapsible .panel {
+    display: none;
+  }
+
+  .collapsible .panelOpen {
+    display: block;
+    margin-top: 12px;
+  }
+
+  .filterChips {
+    flex-wrap: nowrap;
+    gap: 6px;
+    margin: 0 -2px 10px;
+    padding: 0 2px 2px;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .filterChips::-webkit-scrollbar {
+    display: none;
+  }
+
+  .filterLabel {
+    display: none;
+  }
+
+  .filterChip {
+    flex-shrink: 0;
+    min-height: 38px;
+    padding: 6px 14px;
+  }
+
+  .addTrackForm input {
+    min-height: 44px;
+    padding: 10px 14px;
+    /* 16px не даёт iOS Safari автоматически зумить страницу при фокусе. */
+    font-size: 16px;
+  }
+
+  .searchResult {
+    gap: 8px;
+    padding: 8px 4px;
+  }
+
+  .resultBadge {
+    display: none;
+  }
+
+  .searchResult button {
+    min-height: 40px;
+    padding: 8px 14px;
+    flex-shrink: 0;
+  }
+
+  .searchDropdown {
+    max-height: min(52vh, 320px);
+    max-height: min(52dvh, 320px);
+  }
 }

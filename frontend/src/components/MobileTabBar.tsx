@@ -1,4 +1,4 @@
-import { NavLink } from 'react-router-dom'
+import { NavLink, useLocation } from 'react-router-dom'
 import styles from './MobileTabBar.module.css'
 
 const TABS = [
@@ -45,6 +45,11 @@ const TABS = [
  * Rendered always, visible only on small screens via CSS.
  */
 export default function MobileTabBar() {
+  const { pathname } = useLocation()
+  // Комната — вложенный экран раздела «Комнаты», поэтому её вкладка
+  // остаётся подсвеченной, пока пользователь внутри эфира.
+  const inRoom = pathname.startsWith('/room/')
+
   return (
     <nav className={styles.tabbar} aria-label="Разделы">
       {TABS.map((tab) => (
@@ -53,7 +58,7 @@ export default function MobileTabBar() {
           to={tab.to}
           end={tab.to === '/'}
           className={({ isActive }) =>
-            `${styles.tab} ${isActive ? styles.tabActive : ''}`
+            `${styles.tab} ${isActive || (inRoom && tab.to === '/rooms') ? styles.tabActive : ''}`
           }
         >
           {tab.icon}

@@ -68,7 +68,7 @@ export default function Streams() {
         </div>
       ) : (
         <div data-testid="streams-list">
-          <Shelf title="Все потоки">
+          <Shelf title="Все потоки" mobileGrid>
             {streams.map((stream) => (
               <RoomCard
                 key={stream.id}
@@ -82,6 +82,7 @@ export default function Streams() {
                   auto_radio: true,
                 }}
                 onOpen={entry.openStreamById}
+                layout="grid"
               />
             ))}
           </Shelf>

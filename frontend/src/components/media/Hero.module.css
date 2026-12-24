@@ -4,6 +4,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
   gap: 32px;
   background: linear-gradient(135deg, rgba(var(--primary-r), var(--primary-g), var(--primary-b), 0.1), rgba(var(--primary-r), var(--primary-g), var(--primary-b), 0.03));
   border: 1px solid var(--border);
@@ -13,7 +14,9 @@
 }
 
 .main {
-  flex: 1;
+  /* На узком контейнере блок сам переносится на новую строку раньше,
+     чем статистика начнёт сжимать заголовок и подпись. */
+  flex: 1 1 300px;
   min-width: 0;
 }
 
@@ -28,6 +31,7 @@
 .sub {
   margin-top: 4px;
   font-size: 14px;
+  line-height: 1.45;
   color: var(--text-muted);
 }
 
@@ -36,12 +40,14 @@
   gap: 12px;
   margin-top: 16px;
   flex-wrap: wrap;
+  align-items: center;
 }
 
 .stats {
   display: flex;
   gap: 24px;
   flex-shrink: 0;
+  align-items: center;
 }
 
 .art {
@@ -80,18 +86,50 @@
   letter-spacing: 0.5px;
 }
 
+@media (max-width: 768px) {
+  .actions > :global(.btn) {
+    min-height: 44px;
+  }
+}
+
 @media (max-width: 640px) {
   .hero {
-    padding: 20px;
-    gap: 20px;
+    padding: 16px;
+    gap: 14px;
+    border-radius: 14px;
+    margin-bottom: 18px;
+  }
+
+  .main {
+    flex-basis: 100%;
   }
 
   .title {
-    font-size: 20px;
+    font-size: 21px;
+    line-height: 1.25;
+  }
+
+  .sub {
+    margin-top: 6px;
+    font-size: 13px;
+    line-height: 1.45;
+  }
+
+  .actions {
+    margin-top: 14px;
+    gap: 10px;
+  }
+
+  /* Основные действия — крупные и одинаковые по ширине, удобно нажимать большим пальцем. */
+  .actions > :global(.btn) {
+    flex: 1 1 136px;
+    min-height: 44px;
+    padding-inline: 14px;
   }
 
   .stats {
-    gap: 16px;
+    width: 100%;
+    gap: 8px;
   }
 
   .art img,

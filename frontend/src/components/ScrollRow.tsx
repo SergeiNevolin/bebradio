@@ -4,11 +4,13 @@ import styles from './ScrollRow.module.css'
 interface ScrollRowProps {
   children: ReactNode
   className?: string
+  /** Доп. класс для самого скролл-бокса (например, мобильная сетка полки). */
+  trackClassName?: string
   /** Ref на скролл-бокс рейла (корень для IntersectionObserver снаружи). */
   trackRef?: MutableRefObject<HTMLDivElement | null> | ((el: HTMLDivElement | null) => void)
 }
 
-export default function ScrollRow({ children, className = '', trackRef }: ScrollRowProps) {
+export default function ScrollRow({ children, className = '', trackClassName = '', trackRef }: ScrollRowProps) {
   const ref = useRef<HTMLDivElement | null>(null)
   const [canLeft, setCanLeft] = useState(false)
   const [canRight, setCanRight] = useState(false)
@@ -72,7 +74,7 @@ export default function ScrollRow({ children, className = '', trackRef }: Scroll
         </button>
       )}
       <div
-        className={styles.scrollRowTrack}
+        className={`${styles.scrollRowTrack}${trackClassName ? ` ${trackClassName}` : ''}`}
         ref={setTrack}
       >
         {children}

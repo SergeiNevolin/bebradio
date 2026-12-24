@@ -179,6 +179,8 @@ export default function Room() {
         onCopyCode={handleCopyCode}
         onShare={handleShare}
         onOpenSettings={() => setShowSettings(true)}
+        backTo="/rooms"
+        backLabel="К комнатам"
       />
 
       {showSettings && canManage && (
@@ -196,7 +198,7 @@ export default function Room() {
 
       {canAddTrack && (
         <div className={styles.roomSearch}>
-          <AddTrack onAdd={handleAddTrack} onAddById={handleAddMashup} />
+          <AddTrack onAdd={handleAddTrack} onAddById={handleAddMashup} collapsibleOnMobile />
         </div>
       )}
 
@@ -220,13 +222,15 @@ export default function Room() {
               canVote
             />
           </div>
-          <Queue
-            queue={room?.queue ?? []}
-            currentIndex={room?.current_index ?? 0}
-            searching={room?.radio_searching ?? false}
-            canImport={isAdmin}
-            onImport={handleImportQueueTrack}
-          />
+          <div className={styles.queueArea}>
+            <Queue
+              queue={room?.queue ?? []}
+              currentIndex={room?.current_index ?? 0}
+              searching={room?.radio_searching ?? false}
+              canImport={isAdmin}
+              onImport={handleImportQueueTrack}
+            />
+          </div>
         </div>
         <div className={styles.roomChat}>
           <Chat

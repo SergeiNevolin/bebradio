@@ -55,22 +55,33 @@
 
 @media (max-width: 640px) {
   .rooms {
-    margin-top: 16px;
-    gap: 24px;
+    margin-top: 8px;
+    gap: 0;
+    padding-bottom: 24px;
   }
 
-  .roomsHero {
-    flex-direction: column;
-    padding: 28px 20px;
-    gap: 24px;
+  /* Статистика — компактная полоса под действиями, а не колонка справа. */
+  .heroStat {
+    flex: 1 1 0;
+    flex-direction: row;
+    justify-content: center;
+    gap: 6px;
+    min-width: 0;
+    padding: 8px 10px;
+    background: rgba(var(--primary-r), var(--primary-g), var(--primary-b), 0.07);
+    border: 1px solid rgba(var(--primary-r), var(--primary-g), var(--primary-b), 0.16);
+    border-radius: 10px;
   }
 
-  .roomsHeroTitle {
-    font-size: 22px;
+  .heroStatNum {
+    font-size: 18px;
   }
 
-  .roomsHeroActions {
-    flex-direction: column;
-    width: 100%;
+  .roomsHeroStatLabel {
+    font-size: 10px;
+    letter-spacing: 0.4px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 }

@@ -26,6 +26,8 @@ interface ShelfProps {
   sentinel?: ReactNode
   /** Compact secondary header (14px muted) instead of the section title. */
   small?: boolean
+  /** On narrow screens show the whole shelf as a wrapping grid instead of a rail. */
+  mobileGrid?: boolean
 }
 
 /**
@@ -45,6 +47,7 @@ export default function Shelf({
   trackRef,
   sentinel,
   small = false,
+  mobileGrid = false,
 }: ShelfProps) {
   return (
     <section className={styles.shelf}>
@@ -75,7 +78,7 @@ export default function Shelf({
       ) : empty ? (
         <div className={styles.emptyWrap}>{empty}</div>
       ) : (
-        <ScrollRow trackRef={trackRef}>
+        <ScrollRow trackRef={trackRef} trackClassName={mobileGrid ? styles.mobileGridTrack : undefined}>
           {children}
           {sentinel}
         </ScrollRow>

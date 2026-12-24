@@ -1,4 +1,4 @@
-﻿import { useState, useEffect } from 'react'
+import { useState, useEffect } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import { usePlayer } from '../context/PlayerContext'
@@ -139,6 +139,8 @@ export default function Stream() {
         onCopyCode={handleCopyCode}
         onShare={handleShare}
         onOpenSettings={() => setShowSettings(true)}
+        backTo="/streams"
+        backLabel="К потокам"
       />
 
       {showSettings && canManage && (
@@ -154,7 +156,7 @@ export default function Stream() {
 
       {canManage && (
         <div className={styles.roomSearch}>
-          <AddTrack onAdd={handleAddTrack} onAddById={handleAddMashup} />
+          <AddTrack onAdd={handleAddTrack} onAddById={handleAddMashup} collapsibleOnMobile />
         </div>
       )}
 
@@ -179,13 +181,15 @@ export default function Stream() {
               canSkip={canManage}
             />
           </div>
-          <Queue
-            queue={stream.queue ?? []}
-            currentIndex={stream.current_index ?? 0}
-            searching={stream.radio_searching ?? false}
-            canImport={false}
-            onImport={async () => {}}
-          />
+          <div className={styles.queueArea}>
+            <Queue
+              queue={stream.queue ?? []}
+              currentIndex={stream.current_index ?? 0}
+              searching={stream.radio_searching ?? false}
+              canImport={false}
+              onImport={async () => {}}
+            />
+          </div>
         </div>
         <div className={styles.roomChat}>
           <Chat

@@ -13,6 +13,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 12px;
   padding: 16px 0;
   margin-bottom: 0;
 }
@@ -20,25 +21,62 @@
 .roomHeaderLeft {
   display: flex;
   align-items: center;
-  gap: 16px;
+  flex: 1;
+  gap: 10px;
+  min-width: 0;
 }
 
 .roomHeaderRight {
   display: flex;
-  gap: 8px;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 4px;
+}
+
+/* Возврат к списку — только на телефоне: на широком экране раздел и так в сайдбаре. */
+.roomBack {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--text-muted);
+  transition: background 0.15s, color 0.15s;
+}
+
+.roomBack:hover {
+  background: var(--surface-hover);
+  color: var(--text);
+}
+
+.roomActionIcon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-right: 6px;
+}
+
+.roomActionLabel {
+  display: inline;
 }
 
 .roomTitleGroup {
   display: flex;
   flex-direction: column;
   gap: 4px;
+  min-width: 0;
 }
 
 .roomTitle {
   font-size: 24px;
   font-weight: 700;
   color: var(--text);
-  line-height: 1.2;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
 }
 
 .roomTitle svg {
@@ -48,9 +86,11 @@
 .roomMeta {
   display: flex;
   align-items: center;
-  gap: 8px;
+  flex-wrap: wrap;
+  gap: 4px 8px;
   font-size: 13px;
   color: var(--text-muted);
+  min-width: 0;
 }
 
 .roomStatus {
@@ -105,6 +145,20 @@
   margin-bottom: 0;
 }
 
+.playerWrap {
+  position: relative;
+  min-width: 0;
+}
+
+/* Обёртка очереди держит flex-высоту на десктопе, не меняя сам компонент Queue. */
+.queueArea {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
 .roomContent {
   display: grid;
   grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
@@ -134,42 +188,150 @@
 }
 
 @media (max-width: 1024px) {
-  .roomContent {
-    grid-template-columns: 1fr;
-  }
-}
-
-@media (max-width: 640px) {
+  /* Планшет и телефон: отпускаем страницу в обычный вертикальный скролл.
+     Раньше grid оставался ростом с один экран и обрезал плеер и очередь. */
   .roomPage {
+    flex: none;
     overflow: visible;
-    padding-bottom: 24px;
-  }
-
-  .roomHeader {
-    flex-wrap: wrap;
-    gap: 12px;
-    padding: 12px 0;
-    margin-bottom: 0;
-  }
-
-  .roomTitle {
-    font-size: 20px;
   }
 
   .roomContent {
     display: flex;
+    flex: none;
     flex-direction: column;
     gap: 20px;
     overflow: visible;
   }
 
   .roomMain {
-    gap: 16px;
+    gap: 20px;
     overflow: visible;
   }
 
+  .queueArea {
+    flex: none;
+    max-height: min(55vh, 480px);
+  }
+
   .roomChat {
+    flex: none;
     height: auto;
     overflow: visible;
+  }
+}
+
+@media (max-width: 768px) {
+  .roomHeaderRight :global(.btn) {
+    min-height: 40px;
+    padding: 8px 12px;
+  }
+
+  .roomCodeBtn {
+    min-height: 32px;
+    padding: 4px 8px;
+  }
+}
+
+@media (max-width: 640px) {
+  .roomPage {
+    gap: 14px;
+    overflow: visible;
+    padding-bottom: 24px;
+  }
+
+  .roomHeader {
+    align-items: flex-start;
+    flex-wrap: nowrap;
+    gap: 8px;
+    padding: 8px 0 2px;
+    margin-bottom: 0;
+  }
+
+  .roomHeaderLeft {
+    align-items: flex-start;
+    gap: 0;
+  }
+
+  .roomBack {
+    display: inline-flex;
+    margin: 1px 2px 0 -8px;
+  }
+
+  .roomTitleGroup {
+    flex: 1;
+  }
+
+  .roomTitle {
+    font-size: 19px;
+    line-height: 1.3;
+  }
+
+  .roomMeta {
+    gap: 4px 7px;
+    margin-top: 2px;
+    font-size: 12px;
+  }
+
+  .roomCodeBtn {
+    min-height: 32px;
+    padding: 3px 6px;
+    font-size: 11px;
+    letter-spacing: 0.6px;
+  }
+
+  .roomHeaderRight {
+    gap: 0;
+    margin-right: -8px;
+  }
+
+  .roomHeaderRight :global(.btn) {
+    min-width: 40px;
+    min-height: 40px;
+    padding: 8px 10px;
+  }
+
+  .roomActionIcon {
+    margin-right: 0;
+  }
+
+  .roomActionLabel {
+    display: none;
+  }
+
+  /*
+   * Порядок экрана комнаты на телефоне:
+   * шапка → плеер → «Добавить трек» → чат с реакциями → очередь.
+   * display: contents поднимает вложенные блоки в общий flex-контейнер,
+   * чтобы не дублировать разметку для десктопа и мобильного.
+   */
+  .roomContent {
+    display: contents;
+  }
+
+  .roomMain {
+    display: contents;
+  }
+
+  .playerWrap {
+    order: 1;
+  }
+
+  .roomSearch {
+    order: 2;
+    margin-bottom: 0;
+  }
+
+  .roomChat {
+    order: 3;
+    gap: 10px;
+    height: auto;
+    overflow: visible;
+  }
+
+  .queueArea {
+    order: 4;
+    width: 100%;
+    max-height: min(56vh, 460px);
+    max-height: min(56dvh, 460px);
   }
 }

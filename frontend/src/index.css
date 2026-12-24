@@ -534,6 +534,13 @@ input:focus {
   to { transform: rotate(360deg); }
 }
 
+@media (max-width: 768px) {
+  .vote-btn {
+    min-height: 40px;
+    padding: 8px 14px;
+  }
+}
+
 @media (max-width: 640px) {
   /* Clearance for the fixed bottom tab bar. */
   .app-root {
@@ -555,9 +562,52 @@ input:focus {
     padding: 0 14px;
   }
 
+  /* iOS Safari увеличивает страницу при фокусе на поле с мелким шрифтом. */
+  input {
+    font-size: 16px;
+  }
+
+  /* Диалоги комнат не липнут к краям экрана и помещаются в динамическую высоту. */
+  .modal-overlay {
+    padding: 12px;
+  }
+
+  .modal {
+    width: 100%;
+    max-height: calc(100vh - 24px);
+    max-height: calc(100dvh - 24px);
+    border-radius: 14px;
+  }
+
+  .modal-header {
+    padding: 13px 16px;
+  }
+
+  .modal-body {
+    padding: 14px 16px;
+  }
+
+  .modal .btn {
+    min-height: 44px;
+  }
+
+  .modal .btn-close {
+    width: 40px;
+    height: 40px;
+  }
+
+  .modal input {
+    min-height: 44px;
+  }
+
   .vote-buttons {
     flex-wrap: wrap;
     gap: 10px;
+  }
+
+  .vote-btn {
+    min-height: 40px;
+    padding: 8px 14px;
   }
 
   .vote-scale {

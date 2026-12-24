@@ -105,3 +105,29 @@
     font-size: 20px;
   }
 }
+
+/*
+ * Каталог комнат на телефоне/планшете: не прячем комнаты в горизонтальный
+ * рейл, а показываем сеткой в 2–3 колонки. Все карточки видны сразу,
+ * страница скроллится только вертикально.
+ */
+@media (max-width: 900px) {
+  .mobileGridTrack {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
+    gap: 12px;
+    overflow: visible;
+    scroll-snap-type: none;
+    padding: 0;
+  }
+}
+
+@media (max-width: 640px) {
+  .shelf {
+    margin-bottom: 18px;
+  }
+
+  .header {
+    margin-bottom: 8px;
+  }
+}

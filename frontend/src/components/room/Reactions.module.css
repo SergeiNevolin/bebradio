@@ -78,6 +78,25 @@
   transform: scale(0.9);
 }
 
+@media (max-width: 768px) {
+  /* Восемь реакций ровно в два ряда — без «хвоста» из двух кнопок. */
+  .reactionBar {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 6px;
+    padding: 8px;
+    border-radius: 14px;
+  }
+
+  .reactionBtn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 42px;
+    padding: 6px;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .floatingReaction { animation-duration: 2s; }
   .reactionBtn:hover { transform: none; }

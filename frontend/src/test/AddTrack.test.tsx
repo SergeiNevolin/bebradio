@@ -331,4 +331,19 @@ describe('AddTrack', () => {
     const disabledDropdown = document.querySelector('div[class*="searchDropdown"]') as HTMLElement
     expect(within(disabledDropdown).getByRole('button', { name: 'Add' })).toBeDisabled()
   })
+
+  it('starts collapsed on mobile and toggles the panel accessibly', () => {
+    renderWithToast(<AddTrack onAdd={vi.fn()} collapsibleOnMobile />)
+
+    const toggle = screen.getByRole('button', { name: 'Add track' })
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    expect(toggle).toHaveAttribute('aria-controls', 'add-track-panel')
+
+    fireEvent.click(toggle)
+    expect(screen.getByRole('button', { name: 'Hide' })).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getByPlaceholderText('Search')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Hide' }))
+    expect(screen.getByRole('button', { name: 'Add track' })).toHaveAttribute('aria-expanded', 'false')
+  })
 })

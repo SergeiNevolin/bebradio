@@ -33,4 +33,10 @@ describe('MobileTabBar', () => {
     expect(active).toHaveLength(1)
     expect(active[0]).toHaveTextContent('Комнаты')
   })
+
+  it('keeps the rooms tab highlighted inside a room', () => {
+    renderTabs('/room/ABC123')
+    expect(screen.getByText('Комнаты').closest('a')).toHaveClass('tabActive')
+    expect(screen.getByText('Главная').closest('a')).not.toHaveClass('tabActive')
+  })
 })

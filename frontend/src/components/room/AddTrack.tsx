@@ -3,6 +3,7 @@ import { useToast } from '../../context/ToastContext'
 import { api } from '../../lib/api'
 import { formatTime as formatDuration } from '../../lib/format'
 import TrackArt from '../media/TrackArt'
+import { ChevronDownIcon, ChevronUpIcon } from '../player/icons'
 import type { Track } from '../../types'
 import styles from './AddTrack.module.css'
 
@@ -51,6 +52,8 @@ interface AddTrackProps {
   onAdd: (url: string) => Promise<{ success: boolean; error?: string }>
   /** Add a library track (mashup today) by id. Absent → no bebradio filter. */
   onAddById?: (trackId: string) => Promise<{ success: boolean; error?: string }>
+  /** На телефоне панель поиска свёрнута в компактную кнопку, чтобы плеер был виден сразу. */
+  collapsibleOnMobile?: boolean
 }
 
 function isUrl(text: string): boolean {
@@ -94,8 +97,9 @@ function toMashupRow(m: Track): UnifiedResult {
   }
 }
 
-function AddTrack({ onAdd, onAddById }: AddTrackProps) {
+function AddTrack({ onAdd, onAddById, collapsibleOnMobile = false }: AddTrackProps) {
   const [query, setQuery] = useState('')
+  const [mobileOpen, setMobileOpen] = useState(false)
   const [filter, setFilter] = useState<SearchFilter>('all')
   const [sourceResults, setSourceResults] = useState<Record<ExternalSource, UnifiedResult[]>>({
     youtube: [],
@@ -305,9 +309,26 @@ function AddTrack({ onAdd, onAddById }: AddTrackProps) {
     searched && !searching && visible.length === 0 && query.trim().length > 1 && !isUrl(query)
 
   return (
-    <div className={styles.addTrack}>
-      <h3>Add Track</h3>
-      {(
+    <div className={`${styles.addTrack}${collapsibleOnMobile ? ` ${styles.collapsible}` : ''}`}>
+      <div className={styles.addTrackHead}>
+        <h3>Add Track</h3>
+        {collapsibleOnMobile && (
+          <button
+            type="button"
+            className={styles.mobileToggle}
+            aria-expanded={mobileOpen}
+            aria-controls="add-track-panel"
+            onClick={() => setMobileOpen((open) => !open)}
+          >
+            {mobileOpen ? <ChevronUpIcon size={16} /> : <ChevronDownIcon size={16} />}
+            {mobileOpen ? 'Hide' : 'Add track'}
+          </button>
+        )}
+      </div>
+      <div
+        id="add-track-panel"
+        className={`${styles.panel}${mobileOpen ? ` ${styles.panelOpen}` : ''}`}
+      >
         <div className={styles.filterChips} role="group" aria-label="Search source filter">
           <span className={styles.filterLabel} aria-hidden="true">Filters</span>
           {FILTERS.filter((f) => f.id !== 'bebradio' || onAddById).map((f) => (
@@ -322,87 +343,87 @@ function AddTrack({ onAdd, onAddById }: AddTrackProps) {
             </button>
           ))}
         </div>
-      )}
-      <form className={styles.addTrackForm} onSubmit={handleSubmit}>
-        <div className={styles.searchWrapper} ref={dropdownRef}>
-          <input
-            ref={inputRef}
-            type="search"
-            placeholder="Search"
-            autoComplete="off"
-            autoCorrect="off"
-            autoCapitalize="off"
-            spellCheck={false}
-            name="add_track_search"
-            aria-label="Search"
-            value={query}
-            onChange={(e) => handleQueryChange(e.target.value)}
-            onFocus={() => (visible.length > 0 || showNoResults || searching) && setShowDropdown(true)}
-            onKeyDown={handleKeyDown}
-            disabled={adding}
-            className={adding ? styles.inputDisabled : ''}
-          />
-          {searching && <span className={styles.searchSpinner} />}
-          {query && !adding && (
-            <button type="button" className={styles.searchClear} onClick={clearInput}>
-              ×
-            </button>
-          )}
-          {showDropdown && (visible.length > 0 || showNoResults || searching) && (
-            <div className={styles.searchDropdown}>
-              {searching && visible.length === 0 && (
-                <div className={styles.searchLoading}>Searching...</div>
-              )}
-              {visible.map((r, i) => (
-                <div
-                  key={r.key}
-                  className={`${styles.searchResult}${i === activeIndex ? ` ${styles.searchResultActive}` : ''}`}
-                  onClick={() => select(r)}
-                  onMouseEnter={() => setActiveIndex(i)}
-                >
-                  <TrackArt
-                    id={r.id}
-                    title={r.title}
-                    thumbnail={r.thumbnail}
-                    size={48}
-                    height={36}
-                    radius={4}
-                    className={styles.searchResultThumb}
-                  />
-                  <div className={styles.searchResultInfo}>
-                    <div className={styles.searchResultTitle}>{r.title}</div>
-                    <div className={styles.searchResultMeta}>
-                      {r.artist || 'Unknown artist'}
-                      {r.duration > 0 && <> · {formatDuration(r.duration)}</>}
-                      {r.statusNote && <> · {r.statusNote}…</>}
-                    </div>
-                  </div>
-                  <span className={styles.resultBadge}>
-                    {SOURCE_LABELS[r.kind]}
-                  </span>
-                  <button
-                    type="button"
-                    className="btn"
-                    disabled={!r.ready || adding}
-                    onClick={(e) => {
-                      e.stopPropagation()
-                      select(r)
-                    }}
+        <form className={styles.addTrackForm} onSubmit={handleSubmit}>
+          <div className={styles.searchWrapper} ref={dropdownRef}>
+            <input
+              ref={inputRef}
+              type="search"
+              placeholder="Search"
+              autoComplete="off"
+              autoCorrect="off"
+              autoCapitalize="off"
+              spellCheck={false}
+              name="add_track_search"
+              aria-label="Search"
+              value={query}
+              onChange={(e) => handleQueryChange(e.target.value)}
+              onFocus={() => (visible.length > 0 || showNoResults || searching) && setShowDropdown(true)}
+              onKeyDown={handleKeyDown}
+              disabled={adding}
+              className={adding ? styles.inputDisabled : ''}
+            />
+            {searching && <span className={styles.searchSpinner} />}
+            {query && !adding && (
+              <button type="button" className={styles.searchClear} onClick={clearInput}>
+                ×
+              </button>
+            )}
+            {showDropdown && (visible.length > 0 || showNoResults || searching) && (
+              <div className={styles.searchDropdown}>
+                {searching && visible.length === 0 && (
+                  <div className={styles.searchLoading}>Searching...</div>
+                )}
+                {visible.map((r, i) => (
+                  <div
+                    key={r.key}
+                    className={`${styles.searchResult}${i === activeIndex ? ` ${styles.searchResultActive}` : ''}`}
+                    onClick={() => select(r)}
+                    onMouseEnter={() => setActiveIndex(i)}
                   >
-                    Add
-                  </button>
-                </div>
-              ))}
-              {searching && visible.length > 0 && (
-                <div className={styles.searchLoading}>Searching more...</div>
-              )}
-              {showNoResults && (
-                <div className={styles.searchNoResults}>No results found</div>
-              )}
-            </div>
-          )}
-        </div>
-      </form>
+                    <TrackArt
+                      id={r.id}
+                      title={r.title}
+                      thumbnail={r.thumbnail}
+                      size={48}
+                      height={36}
+                      radius={4}
+                      className={styles.searchResultThumb}
+                    />
+                    <div className={styles.searchResultInfo}>
+                      <div className={styles.searchResultTitle}>{r.title}</div>
+                      <div className={styles.searchResultMeta}>
+                        {r.artist || 'Unknown artist'}
+                        {r.duration > 0 && <> · {formatDuration(r.duration)}</>}
+                        {r.statusNote && <> · {r.statusNote}…</>}
+                      </div>
+                    </div>
+                    <span className={styles.resultBadge}>
+                      {SOURCE_LABELS[r.kind]}
+                    </span>
+                    <button
+                      type="button"
+                      className="btn"
+                      disabled={!r.ready || adding}
+                      onClick={(e) => {
+                        e.stopPropagation()
+                        select(r)
+                      }}
+                    >
+                      Add
+                    </button>
+                  </div>
+                ))}
+                {searching && visible.length > 0 && (
+                  <div className={styles.searchLoading}>Searching more...</div>
+                )}
+                {showNoResults && (
+                  <div className={styles.searchNoResults}>No results found</div>
+                )}
+              </div>
+            )}
+          </div>
+        </form>
+      </div>
     </div>
   )
 }

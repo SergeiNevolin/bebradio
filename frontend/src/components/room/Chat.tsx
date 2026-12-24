@@ -22,14 +22,15 @@ interface ChatProps {
 
 function Chat({ messages, onSend, currentUserId, onSelectUser }: ChatProps) {
   const [text, setText] = useState('')
-  const bottomRef = useRef<HTMLDivElement>(null)
+  const listRef = useRef<HTMLDivElement>(null)
   const prevLen = useRef(messages.length)
   const avatars = useUserAvatars(messages.map((m) => m.user_id))
 
   useEffect(() => {
-    // Only auto-scroll when a *new* message arrives, not on initial load.
-    if (messages.length > prevLen.current && bottomRef.current?.scrollIntoView) {
-      bottomRef.current.scrollIntoView({ behavior: 'smooth' })
+    // Прокручиваем только список сообщений, а не всю страницу: иначе на
+    // телефоне после загрузки истории экран сам прыгал вниз к чату.
+    if (messages.length > prevLen.current && listRef.current) {
+      listRef.current.scrollTop = listRef.current.scrollHeight
     }
     prevLen.current = messages.length
   }, [messages.length])
@@ -45,7 +46,7 @@ function Chat({ messages, onSend, currentUserId, onSelectUser }: ChatProps) {
   return (
     <div className={styles.chat}>
       <div className={styles.chatHeader}>Chat</div>
-      <div className={styles.chatMessages}>
+      <div className={styles.chatMessages} ref={listRef}>
         {messages.length === 0 && (
           <div className={styles.chatEmpty}>No messages yet</div>
         )}
@@ -89,7 +90,6 @@ function Chat({ messages, onSend, currentUserId, onSelectUser }: ChatProps) {
             </div>
           )
         })}
-        <div ref={bottomRef} />
       </div>
       <form className={styles.chatInput} onSubmit={handleSubmit}>
         <input

@@ -80,26 +80,46 @@
   transform: scale(1.15);
 }
 
-@media (max-width: 640px) {
+@media (max-width: 768px) {
   .volumeControl {
-    flex: 1 0 100%;
-    order: -1;
-    margin-bottom: 2px;
+    flex: 1 1 0;
+    gap: 2px;
+    order: 0;
+    min-width: 0;
+    margin-bottom: 0;
+  }
+
+  .volumeBtn {
+    width: 40px !important;
+    height: 40px !important;
   }
 
   .volumeSlider {
+    min-width: 0;
     flex: 1;
     width: auto;
+    height: 40px;
+  }
+
+  .volumeSlider::-webkit-slider-thumb {
+    width: 16px;
+    height: 16px;
+    margin-top: -6px;
+  }
+
+  .volumeSlider::-moz-range-thumb {
+    width: 16px;
+    height: 16px;
   }
 }
 
 /*
  * `bar` variant (fixed bottom mashup player). On phones the horizontal room in
  * the bar's right-hand cluster runs out, so the slider is hidden and the control
- * collapses to just the mute toggle. This also neutralises the `flex: 1 0 100%`
- * rule above, which only makes sense inside a wrapping flex row.
+ * collapses to just the mute toggle. This also neutralises the flexible width
+ * above, which only makes sense inside the room player's row.
  */
-@media (max-width: 640px) {
+@media (max-width: 768px) {
   .volumeControl.bar {
     flex: 0 0 auto;
     order: 0;

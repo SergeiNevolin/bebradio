@@ -1,4 +1,4 @@
-﻿import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import { useAuth } from '../context/AuthContext'
 import { api } from '../lib/api'
 import { useRoomEntry } from '../hooks/useRoomEntry'
@@ -49,10 +49,10 @@ export default function Rooms() {
         sub="Создавайте комнаты, приглашайте друзей и управляйте общим плейлистом в реальном времени."
         actions={
           <>
-            <button className="btn" onClick={entry.openCreateModal}>
+            <button type="button" className="btn" onClick={entry.openCreateModal}>
               Create Room
             </button>
-            <button className="btn btn-secondary" onClick={entry.openJoinModal}>
+            <button type="button" className="btn btn-secondary" onClick={entry.openJoinModal}>
               Join by Code
             </button>
           </>
@@ -73,9 +73,9 @@ export default function Rooms() {
       {entry.error && <div className="error-msg">{entry.error}</div>}
 
       {user && recentRooms.length > 0 && (
-        <Shelf title="Recently Played">
+        <Shelf title="Recently Played" mobileGrid>
           {recentRooms.map((room) => (
-            <RoomCard key={room.id} room={room} onOpen={entry.openRoomById} />
+            <RoomCard key={room.id} room={room} onOpen={entry.openRoomById} layout="grid" />
           ))}
         </Shelf>
       )}
@@ -90,16 +90,16 @@ export default function Rooms() {
       ) : (
         <div data-testid="rooms-list">
           {activeRooms.length > 0 && (
-            <Shelf title="All rooms">
+            <Shelf title="All rooms" mobileGrid>
               {activeRooms.map((room) => (
-                <RoomCard key={room.id} room={room} onOpen={entry.openRoomById} />
+                <RoomCard key={room.id} room={room} onOpen={entry.openRoomById} layout="grid" />
               ))}
             </Shelf>
           )}
           {idleRooms.length > 0 && (
-            <Shelf title="Waiting for listeners" small>
+            <Shelf title="Waiting for listeners" small mobileGrid>
               {idleRooms.map((room) => (
-                <RoomCard key={room.id} room={room} onOpen={entry.openRoomById} />
+                <RoomCard key={room.id} room={room} onOpen={entry.openRoomById} layout="grid" />
               ))}
             </Shelf>
           )}
