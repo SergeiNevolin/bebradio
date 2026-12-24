@@ -150,6 +150,65 @@ describe('api refresh flow', () => {
     expect(vi.mocked(fetch).mock.calls.filter(([u]) => String(u).includes('/api/auth/refresh'))).toHaveLength(2)
   })
 
+  it('login during the quiet-restore retry does not poison the new session', async () => {
+    // Как на /register: токена нет, AuthContext запустил restore, получил 401
+    // и уснул на 300 мс перед повтором. В это время пользователь успел
+    // зарегистрироваться — повтор старого restore прилетает уже с его кукой.
+    let refreshCalls = 0
+    vi.mocked(fetch).mockImplementation((url) => {
+      const u = String(url)
+      if (u.includes('/api/auth/refresh')) {
+        refreshCalls += 1
+        return Promise.resolve(
+          refreshCalls === 1
+            ? jsonResponse(401, { error: 'Not authenticated' })
+            : jsonResponse(200, { token: 'fresh-after-login' }),
+        )
+      }
+      if (u === '/api/auth/login') {
+        return Promise.resolve(jsonResponse(200, { token: 'logged-in', user: { id: 'u1' } }))
+      }
+      return Promise.resolve(jsonResponse(401, { error: 'no' }))
+    })
+
+    const restore = refreshAuth()
+    // первый 401 получен, refresh ушёл в 300-мс паузу перед повтором
+    await new Promise((r) => setTimeout(r, 0))
+    expect(refreshCalls).toBe(1)
+
+    await api.login('a@b.com', 'pw')
+    localStorage.setItem('token', 'logged-in')
+
+    const outcome = await restore
+    expect(outcome).toEqual({ ok: true, token: 'fresh-after-login' })
+    expect(localStorage.getItem('token')).toBe('fresh-after-login')
+    expect(refreshCalls).toBe(2)
+  })
+
+  it('logout during refresh: a late success cannot resurrect the session', async () => {
+    localStorage.setItem('token', 'old')
+    let resolveRefresh!: (res: Response) => void
+    vi.mocked(fetch).mockImplementation((url) => {
+      const u = String(url)
+      if (u === '/api/auth/refresh') {
+        return new Promise<Response>((resolve) => {
+          resolveRefresh = resolve
+        })
+      }
+      return Promise.resolve(jsonResponse(200, { ok: true }))
+    })
+
+    const pending = refreshAuth()
+    expect(resolveRefresh).toBeTypeOf('function')
+
+    await api.logout()
+    localStorage.removeItem('token')
+    resolveRefresh(jsonResponse(200, { token: 'resurrected' }))
+
+    expect(await pending).toEqual({ ok: false, rejected: true })
+    expect(localStorage.getItem('token')).toBeNull()
+  })
+
   it('getAccessExpiry reads exp or returns null', async () => {
     const { getAccessExpiry } = await import('../lib/api')
     const b64 = (o: unknown) => btoa(JSON.stringify(o))

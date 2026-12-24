@@ -137,8 +137,9 @@ async function joinAsSecondUser(browser: Browser, prefix: string, code: string):
   const page = await ctx.newPage()
   await register(page, prefix)
   await page.goto(`${BASE}/room/${code}`)
-  // Audio element resolves the library URL: WS connected + state loaded.
-  await expect.poll(async () => audioSrc(page), { timeout: 20000 }).toMatch(/\/api\/tracks\/.+\/audio/)
+  // "2 listening" is only rendered from a server broadcast, so seeing it
+  // proves the guest's WS hello was processed and the room has both listeners.
+  await expect(page.getByText('2 listening')).toBeVisible({ timeout: 20000 })
   return { ctx, page }
 }
 
@@ -165,17 +166,22 @@ test.describe('Two listeners share one room', () => {
     const ctxA = await browser.newContext()
     const pageA = await ctxA.newPage()
     await register(pageA, 'sync')
-    await uploadTone(pageA, first)
-    await uploadTone(pageA, second)
+    // Не 8 с, а 12 с: запас на медленный CI, пока оба слушателя обмениваются
+    // чатом (кроссфейд начинается за 3 с до конца трека).
+    await uploadTone(pageA, first, 12)
+    await uploadTone(pageA, second, 12)
     const code = await createRoom(pageA, `Sync Room ${suffix}`)
 
     const id1 = await libraryIdByTitle(pageA, suffix, first)
     const id2 = await libraryIdByTitle(pageA, suffix, second)
-    expect((await apiCall(pageA, 'POST', `/api/rooms/${code}/queue`, { track_id: id1 })).status).toBe(200)
-    expect((await apiCall(pageA, 'POST', `/api/rooms/${code}/queue`, { track_id: id2 })).status).toBe(200)
 
     const { ctx: ctxB, page: pageB } = await joinAsSecondUser(browser, 'syncguest', code)
     try {
+      // Ставим треки только когда оба слушателя уже в комнате: иначе на
+      // медленном раннере регистрация гостя съедает время коротких тонов.
+      expect((await apiCall(pageA, 'POST', `/api/rooms/${code}/queue`, { track_id: id1 })).status).toBe(200)
+      expect((await apiCall(pageA, 'POST', `/api/rooms/${code}/queue`, { track_id: id2 })).status).toBe(200)
+
       // Both decks resolve the same library audio URL.
       await expectSameAudio(pageA, pageB)
 
@@ -202,6 +208,9 @@ test.describe('Two listeners share one room', () => {
 
   test('survives a connection loss without rewinding', async ({ browser }) => {
     test.slow()
+    // Тоны длиннее (20 с) + запас на медленный CI: за 6 с офлайна и пока
+    // переподключается WS текущий трек не должен успеть смениться/доиграть.
+    test.setTimeout(150_000)
     const suffix = uniqueId()
     const first = `E2E Reconn1 ${suffix}`
     const second = `E2E Reconn2 ${suffix}`
@@ -209,17 +218,17 @@ test.describe('Two listeners share one room', () => {
     const ctxA = await browser.newContext()
     const pageA = await ctxA.newPage()
     await register(pageA, 'reconn')
-    await uploadTone(pageA, first)
-    await uploadTone(pageA, second)
+    await uploadTone(pageA, first, 20)
+    await uploadTone(pageA, second, 20)
     const code = await createRoom(pageA, `Reconn Room ${suffix}`)
     const id1 = await libraryIdByTitle(pageA, suffix, first)
     const id2 = await libraryIdByTitle(pageA, suffix, second)
-    expect((await apiCall(pageA, 'POST', `/api/rooms/${code}/queue`, { track_id: id1 })).status).toBe(200)
-    expect((await apiCall(pageA, 'POST', `/api/rooms/${code}/queue`, { track_id: id2 })).status).toBe(200)
-    await expectSameAudio(pageA, pageA)
 
     const { ctx: ctxB, page: pageB } = await joinAsSecondUser(browser, 'reconnguest', code)
     try {
+      // Оба слушателя на месте — только теперь запускаем короткое окно с тонами.
+      expect((await apiCall(pageA, 'POST', `/api/rooms/${code}/queue`, { track_id: id1 })).status).toBe(200)
+      expect((await apiCall(pageA, 'POST', `/api/rooms/${code}/queue`, { track_id: id2 })).status).toBe(200)
       await expectSameAudio(pageA, pageB)
       const t0 = await audioTime(pageB)
 

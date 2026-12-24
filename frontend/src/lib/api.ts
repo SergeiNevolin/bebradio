@@ -8,6 +8,15 @@ let tokenRefreshedHandler: ((token: string) => void) | null = null
 // после явного logout refresh запрещён: гонка «logout пришёл раньше refresh»
 // иначе могла бы ротировать уже отозванную сессию обратно
 let refreshForbidden = false
+// Поколение сессии: успешный login/register и logout его меняют. Refresh,
+// начатый до смены, относится к прошлой сессии и не должен ни писать свой
+// токен поверх новой, ни говорить её запросам «сессия мертва».
+let authEpoch = 0
+
+function beginSessionChange(): void {
+  authEpoch += 1
+  refreshPromise = null
+}
 
 // для тестов / повторного входа
 export function setRefreshForbidden(value: boolean) {
@@ -87,54 +96,86 @@ export function getAccessExpiry(token: string): number | null {
 // single-flight: параллельные 401 делят один POST /api/auth/refresh
 export function refreshAuth(): Promise<RefreshOutcome> {
   if (refreshForbidden) return Promise.resolve({ ok: false, rejected: true })
-  if (!refreshPromise) {
-    refreshPromise = (async (): Promise<RefreshOutcome> => {
-      // snapshot for the quiet-restore case (no token in localStorage yet)
-      const tokenAtStart = localStorage.getItem('token')
+  if (refreshPromise) return refreshPromise
+
+  const epoch = authEpoch
+  // snapshot for the quiet-restore case (no token in localStorage yet)
+  const tokenAtStart = localStorage.getItem('token')
+  // restore получил валидный ответ, но в localStorage уже лежит чужой токен
+  let restoredElsewhere = false
+
+  const attempt = async (): Promise<RefreshOutcome> => {
+    const apply = async (res: Response): Promise<RefreshOutcome> => {
+      if (!res.ok) {
+        // 401 — сессия мертва; всё остальное — чих сети/бэкенда, не разлогин
+        return { ok: false, rejected: res.status === 401 }
+      }
+      const data = (await res.json()) as { token?: string }
+      if (!data.token) return { ok: false, rejected: true }
+      // Пока refresh шёл, сессия сменилась (login/register/logout): токен
+      // принадлежит прошлой сессии — не пишем его и не отдаём как «отказ».
+      if (epoch !== authEpoch) return { ok: false, rejected: false }
+      // while the restore was in flight the user may have logged in or
+      // registered — never overwrite that fresh session with the old token
+      if (tokenAtStart === null && localStorage.getItem('token') !== null) {
+        restoredElsewhere = true
+        return { ok: false, rejected: false }
+      }
+      authToken = data.token
+      localStorage.setItem('token', data.token)
+      tokenRefreshedHandler?.(data.token)
+      return { ok: true, token: data.token }
+    }
+    try {
+      const first = await fetch('/api/auth/refresh', {
+        method: 'POST',
+        credentials: 'same-origin',
+      })
+      const outcome = await apply(first)
+      // повтор при 401: гонка вкладок — соседняя уже ротировала куку,
+      // повтор уходит с новым значением из cookie jar и спасает сессию
+      if (outcome.ok || !outcome.rejected || epoch !== authEpoch) return outcome
+      await new Promise((r) => setTimeout(r, 300))
+      if (epoch !== authEpoch) return { ok: false, rejected: false }
       try {
-        const apply = async (res: Response): Promise<RefreshOutcome> => {
-          if (!res.ok) {
-            // 401 — сессия мертва; всё остальное — чих сети/бэкенда, не разлогин
-            return { ok: false, rejected: res.status === 401 }
-          }
-          const data = (await res.json()) as { token?: string }
-          if (!data.token) return { ok: false, rejected: true }
-          // while the restore was in flight the user may have logged in or
-          // registered — never overwrite that fresh session with the old token
-          if (tokenAtStart === null && localStorage.getItem('token') !== null) {
-            return { ok: false, rejected: true }
-          }
-          authToken = data.token
-          localStorage.setItem('token', data.token)
-          tokenRefreshedHandler?.(data.token)
-          return { ok: true, token: data.token }
-        }
-        const first = await fetch('/api/auth/refresh', {
+        const second = await fetch('/api/auth/refresh', {
           method: 'POST',
           credentials: 'same-origin',
         })
-        const outcome = await apply(first)
-        // повтор при 401: гонка вкладок — соседняя уже ротировала куку,
-        // повтор уходит с новым значением из cookie jar и спасает сессию
-        if (outcome.ok || !outcome.rejected) return outcome
-        await new Promise((r) => setTimeout(r, 300))
-        try {
-          const second = await fetch('/api/auth/refresh', {
-            method: 'POST',
-            credentials: 'same-origin',
-          })
-          return await apply(second)
-        } catch {
-          return { ok: false, rejected: false }
-        }
+        return await apply(second)
       } catch {
         return { ok: false, rejected: false }
-      } finally {
-        refreshPromise = null
       }
-    })()
+    } catch {
+      return { ok: false, rejected: false }
+    }
   }
-  return refreshPromise
+
+  let promise: Promise<RefreshOutcome>
+  promise = attempt().then((outcome) => {
+    // Сессия сменилась, пока шёл refresh. Его исход описывает старую сессию;
+    // ждущие (включая запрос, получивший 401) должны получить refresh уже
+    // для текущей, а не «сессия мертва». Если новый refresh уже идёт —
+    // примкнём к нему.
+    if (epoch !== authEpoch) {
+      if (refreshPromise === promise) refreshPromise = null
+      return refreshAuth()
+    }
+    // quiet-restore увидел в localStorage чужой свежий токен — пробуем ещё
+    // раз, уже не как restore (tokenAtStart на новом заходе не null).
+    if (restoredElsewhere) {
+      if (refreshPromise === promise) refreshPromise = null
+      return refreshAuth()
+    }
+    return outcome
+  })
+  refreshPromise = promise
+  // Старый refresh не должен обнулять ссылку на более новый single-flight.
+  const release = () => {
+    if (refreshPromise === promise) refreshPromise = null
+  }
+  void promise.then(release, release)
+  return promise
 }
 
 // 401 → refresh (одна попытка) → повтор; rejected — unauthorizedHandler,
@@ -213,6 +254,7 @@ export const api = {
       '/api/auth/login', { method: 'POST', body: JSON.stringify({ email, password }) }
     )
     refreshForbidden = false
+    beginSessionChange()
     return data
   },
 
@@ -222,6 +264,7 @@ export const api = {
       '/api/auth/register', { method: 'POST', body: JSON.stringify({ email, username, password }) }
     )
     refreshForbidden = false
+    beginSessionChange()
     return data
   },
 
@@ -231,6 +274,7 @@ export const api = {
   // POST /api/auth/logout → { ok } (отзыв refresh на сервере, best-effort)
   logout: async () => {
     refreshForbidden = true // с этого момента refresh не пытаемся
+    beginSessionChange() // и начатый до logout refresh уже не воскресит сессию
     try {
       await fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' })
     } catch {
