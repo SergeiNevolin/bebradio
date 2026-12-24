@@ -89,17 +89,12 @@ func (uc *RadioUsecase) Refill(ctx context.Context, roomID string) ([]*entity.Tr
 		return nil, nil
 	}
 
-	// Mark filling.
-	ps.RadioFilling = true
-	redisc.SetPlayback(ctx, uc.rdb, roomID, ps)
-
-	defer func() {
-		ps2, _ := redisc.GetPlayback(ctx, uc.rdb, roomID)
-		if ps2 != nil {
-			ps2.RadioFilling = false
-			redisc.SetPlayback(ctx, uc.rdb, roomID, ps2)
-		}
-	}()
+	// Claim the single-flight marker atomically. If another refill won the
+	// race between needsRefill() and here, it owns the work — return.
+	if !redisc.ClaimRadioFilling(ctx, uc.rdb, roomID) {
+		return nil, nil
+	}
+	defer redisc.ClearRadioFilling(context.Background(), uc.rdb, roomID)
 
 	seed := uc.seedURL(ctx, roomID, ps, tracks)
 	candidates, err := uc.mediaClient.Related(seed, uc.config.RadioBatch*4)

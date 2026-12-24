@@ -3,6 +3,7 @@ package usecase
 import (
 	"context"
 	"log/slog"
+	"time"
 
 	"github.com/bebradio/backend-go/internal/config"
 	"github.com/bebradio/backend-go/internal/domain/entity"
@@ -53,73 +54,98 @@ func (uc *MediaUsecase) EnsureTrackReady(track *entity.Track) bool {
 	return false
 }
 
-func (uc *MediaUsecase) EnsureRoomMedia(ctx context.Context, roomID any) bool {
-	tracks, _ := redisc.GetQueue(ctx, uc.rdb, roomID)
-	ps, _ := redisc.GetPlayback(ctx, uc.rdb, roomID)
-	if ps == nil || len(tracks) == 0 {
-		return false
-	}
+type mediaPendingItem struct {
+	id        string
+	mediaID   string
+	sourceURL string
+}
 
-	type pendingItem struct {
-		idx     int
-		id      string
-		mediaID string
+// pendingMedia lists the current and next queue tracks that still need their
+// audio downloaded. Only non-library sources (youtube, soundcloud, zvuk) need
+// Ensure(); uploads are served locally and always have a URL.
+func (uc *MediaUsecase) pendingMedia(ctx context.Context, session any) []mediaPendingItem {
+	tracks, _ := redisc.GetQueue(ctx, uc.rdb, session)
+	ps, _ := redisc.GetPlayback(ctx, uc.rdb, session)
+	if ps == nil || len(tracks) == 0 {
+		return nil
 	}
-	var pending []pendingItem
-	// Current track. Only non-library sources (youtube today, future URL
-	// providers too) need Ensure(); library-backed tracks (uploads etc.)
-	// are served locally and never have an empty URL.
-	if ps.CurrentIndex >= 0 && ps.CurrentIndex < len(tracks) {
-		t := tracks[ps.CurrentIndex]
-		if !entity.IsLibrarySource(t.Source) && t.MediaID != "" && t.URL == "" {
-			pending = append(pending, pendingItem{ps.CurrentIndex, t.ID, t.MediaID})
+	var pending []mediaPendingItem
+	for _, idx := range []int{ps.CurrentIndex, ps.CurrentIndex + 1} {
+		if idx < 0 || idx >= len(tracks) {
+			continue
 		}
-	}
-	// Next track.
-	nextIdx := ps.CurrentIndex + 1
-	if nextIdx >= 0 && nextIdx < len(tracks) {
-		t := tracks[nextIdx]
-		if !entity.IsLibrarySource(t.Source) && t.MediaID != "" && t.URL == "" {
-			pending = append(pending, pendingItem{nextIdx, t.ID, t.MediaID})
+		t := tracks[idx]
+		if entity.IsLibrarySource(t.Source) || t.MediaID == "" || t.URL != "" {
+			continue
 		}
+		pending = append(pending, mediaPendingItem{id: t.ID, mediaID: t.MediaID, sourceURL: t.SourceURL})
 	}
+	return pending
+}
+
+// HasPendingMedia is a cheap read used by the worker before spawning a
+// background download.
+func (uc *MediaUsecase) HasPendingMedia(ctx context.Context, session any) bool {
+	return len(uc.pendingMedia(ctx, session)) > 0
+}
+
+// EnsureRoomMedia makes sure the current and the next track have their audio
+// cached so playback never has to wait for a download at the transition.
+//
+// The Ensure call does network I/O and must only run in a background
+// goroutine — never on a WebSocket read loop or the worker tick, which used to
+// freeze the whole room/worker for the duration of the download.
+func (uc *MediaUsecase) EnsureRoomMedia(ctx context.Context, session any) bool {
+	pending := uc.pendingMedia(ctx, session)
 	if len(pending) == 0 {
 		return false
 	}
 
 	items := make([]map[string]any, 0, len(pending))
 	for _, p := range pending {
-		t := tracks[p.idx]
-		items = append(items, map[string]any{"media_id": p.mediaID, "source_url": t.SourceURL})
+		items = append(items, map[string]any{"media_id": p.mediaID, "source_url": p.sourceURL})
 	}
 	ready, err := uc.mediaClient.Ensure(items)
 	if err != nil {
 		return false
 	}
 
-	readySet := make(map[string]bool)
+	readySet := make(map[string]bool, len(ready))
 	for _, id := range ready {
 		readySet[id] = true
 	}
 
 	// The queue may have changed (skip/remove/append) while Ensure() was in
-	// flight вЂ” it does network I/O. Never write back the stale snapshot:
-	// re-read and stamp resolved URLs only onto tracks still sitting at the
-	// same index with the same ID. Anything else is retried on a later tick.
-	// (The old code did a blind full-queue SetQueue here and resurrected
-	// just-skipped tracks on every autoadvance tick.)
-	fresh, _ := redisc.GetQueue(ctx, uc.rdb, roomID)
+	// flight — it does network I/O. Never write back a stale snapshot: take
+	// the session lock, re-read the queue and stamp resolved URLs only onto
+	// tracks with the same ID that are still queued (their index may have
+	// shifted because a track before them was removed). Anything else is
+	// retried on a later tick.
+	unlock, ok := redisc.AcquireSessionLock(ctx, uc.rdb, session, 3*time.Second, 3*time.Second)
+	if !ok {
+		return false
+	}
+	defer unlock()
+
+	fresh, _ := redisc.GetQueue(ctx, uc.rdb, session)
 	changed := false
 	for _, p := range pending {
 		if !readySet[p.mediaID] {
 			continue
 		}
-		if p.idx >= len(fresh) || fresh[p.idx].ID != p.id || fresh[p.idx].URL != "" {
+		idx := -1
+		for i, t := range fresh {
+			if t.ID == p.id {
+				idx = i
+				break
+			}
+		}
+		if idx < 0 || fresh[idx].URL != "" {
 			continue
 		}
-		fresh[p.idx].LocalPath = p.mediaID + ".m4a"
-		fresh[p.idx].URL = "/api/music/" + p.mediaID
-		if err := redisc.SetQueueAt(ctx, uc.rdb, roomID, p.idx, fresh[p.idx]); err != nil {
+		fresh[idx].LocalPath = p.mediaID + ".m4a"
+		fresh[idx].URL = "/api/music/" + p.mediaID
+		if err := redisc.SetQueueAt(ctx, uc.rdb, session, idx, fresh[idx]); err != nil {
 			continue
 		}
 		changed = true

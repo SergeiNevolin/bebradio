@@ -60,8 +60,13 @@ func Load() *Config {
 		MaxDuration:          getEnvInt("MAX_DURATION", 3600),
 		MaxChatMessages:      100,
 
-		AutoAdvanceInterval: 2.0,
-		AutoAdvanceGrace:    2.5,
+		// The worker tick is the ONLY thing that advances a finished track:
+		// playback never depends on a client being connected or reporting its
+		// own end. Tick often enough for a tight hand-off; the small grace
+		// lets the tail of the real audio file finish (provider durations are
+		// rounded) without making everybody wait seconds between tracks.
+		AutoAdvanceInterval: 0.25,
+		AutoAdvanceGrace:    0.5,
 
 		RadioRefillAt: getEnvInt("RADIO_REFILL_AT", 1),
 		RadioBatch:    getEnvInt("RADIO_BATCH", 3),

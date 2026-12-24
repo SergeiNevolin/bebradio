@@ -64,6 +64,9 @@ func (uc *StreamUsecase) GetOrLoadStream(ctx context.Context, streamID string) (
 	if acquired && uc.sessionRepo != nil {
 		tracks, _ := uc.sessionRepo.LoadTracks(ref)
 		if len(tracks) > 0 {
+			for _, t := range tracks {
+				t.ResetPlaybackURL()
+			}
 			redisc.SetQueue(ctx, uc.rdb, ref, tracks)
 		}
 		messages, _ := uc.sessionRepo.LoadMessages(ref)

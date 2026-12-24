@@ -404,21 +404,10 @@ func (s *Server) enqueueQueueTrack(w http.ResponseWriter, rm *entity.Room, roomI
 		}
 	}
 	redisc.AppendTrack(ctx, s.rdb, roomID, track)
-	if track.SourceURL != "" {
-		redisc.SetPlaybackField(ctx, s.rdb, roomID, redisc.FieldRadioSeedURL, track.SourceURL)
-	}
-
-	queueLen, _ := redisc.GetQueueLen(ctx, s.rdb, roomID)
-	if queueLen == 1 {
-		ps, _ := redisc.GetPlayback(ctx, s.rdb, roomID)
-		if ps == nil {
-			ps = &redisc.PlaybackState{}
-		}
-		ps.IsPlaying = true
-		ps.Position = 0
-		ps.LastSyncAt = time.Now()
-		redisc.SetPlayback(ctx, s.rdb, roomID, ps)
-	}
+	// The playback layer decides atomically whether the clock can start now
+	// (audio already cached) or has to wait for the media worker, and keeps
+	// the radio seed URL in sync under the same lock.
+	s.playback.SyncAfterEnqueue(ctx, roomID)
 	s.addMu.Unlock()
 
 	go func() {

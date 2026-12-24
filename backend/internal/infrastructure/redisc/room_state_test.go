@@ -1,6 +1,13 @@
 package redisc
 
-import "testing"
+import (
+	"context"
+	"testing"
+	"time"
+
+	"github.com/alicebob/miniredis/v2"
+	"github.com/redis/go-redis/v9"
+)
 
 func TestApplyVoteLikeIsIdempotentPerUser(t *testing.T) {
 	ve := &VoteEntry{}
@@ -72,4 +79,84 @@ func TestLikeCountIncludesLegacyBase(t *testing.T) {
 	if got := ve.LikeCount(); got != 4 {
 		t.Errorf("expected legacy 3 + 1 per-user = 4, got %d", got)
 	}
+}
+
+func TestElapsedStopsWhenClockNotRunning(t *testing.T) {
+	now := time.Now()
+	ps := &PlaybackState{Position: 12, IsPlaying: false, LastSyncAt: now.Add(-time.Hour)}
+	if got := ps.Elapsed(now); got != 12 {
+		t.Errorf("paused clock must not advance: got %v, want 12", got)
+	}
+	ps.IsPlaying = true
+	ps.LastSyncAt = now.Add(time.Hour)
+	if got := ps.Elapsed(now); got != 12 {
+		t.Errorf("clock anchored in the future must not go backwards: got %v", got)
+	}
+	ps.LastSyncAt = now.Add(-5 * time.Second)
+	if got := ps.Elapsed(now); got < 16.9 || got > 17.1 {
+		t.Errorf("running clock must add elapsed time: got %v, want ~17", got)
+	}
+	// A zero anchor (legacy state) means "no time passed", not year 1.
+	legacy := &PlaybackState{Position: 3, IsPlaying: true}
+	if got := legacy.Elapsed(now); got != 3 {
+		t.Errorf("zero anchor must not add time: got %v, want 3", got)
+	}
+}
+
+// radio_filling is a single-flight marker independent of the playback clock:
+// a concurrent playback write must not clear it, and claim/clear is atomic.
+func TestRadioFillingSurvivesPlaybackWrites(t *testing.T) {
+	mr := miniredis.RunT(t)
+	rdb := redis.NewClient(&redis.Options{Addr: mr.Addr()})
+	ctx := context.Background()
+	session := "ROOMFILL"
+
+	if !ClaimRadioFilling(ctx, rdb, session) {
+		t.Fatal("expected first claim to succeed")
+	}
+	if ClaimRadioFilling(ctx, rdb, session) {
+		t.Fatal("second concurrent claim must fail")
+	}
+	if err := SetPlayback(ctx, rdb, session, &PlaybackState{IsPlaying: true, LastSyncAt: time.Now()}); err != nil {
+		t.Fatal(err)
+	}
+	ps, _ := GetPlayback(ctx, rdb, session)
+	if !ps.RadioFilling {
+		t.Fatal("playback write must not clear the radio filling marker")
+	}
+	if err := ClearRadioFilling(ctx, rdb, session); err != nil {
+		t.Fatal(err)
+	}
+	ps, _ = GetPlayback(ctx, rdb, session)
+	if ps.RadioFilling {
+		t.Fatal("expected filling marker cleared")
+	}
+}
+
+func TestSessionLockSerializes(t *testing.T) {
+	mr := miniredis.RunT(t)
+	rdb := redis.NewClient(&redis.Options{Addr: mr.Addr()})
+	ctx := context.Background()
+
+	unlock, ok := AcquireSessionLock(ctx, rdb, "LOCKED", time.Second, time.Second)
+	if !ok {
+		t.Fatal("expected to acquire the lock")
+	}
+	done := make(chan bool, 1)
+	go func() {
+		u2, ok := AcquireSessionLock(ctx, rdb, "LOCKED", time.Second, 200*time.Millisecond)
+		if ok {
+			u2()
+		}
+		done <- ok
+	}()
+	if <-done {
+		t.Fatal("lock must not be acquired while held")
+	}
+	unlock()
+	u3, ok := AcquireSessionLock(ctx, rdb, "LOCKED", time.Second, time.Second)
+	if !ok {
+		t.Fatal("expected to acquire the lock after release")
+	}
+	u3()
 }

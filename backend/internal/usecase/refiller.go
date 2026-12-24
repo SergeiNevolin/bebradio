@@ -61,15 +61,10 @@ func (r *MashupRadioRefiller) Refill(ctx context.Context, ref entity.SessionRef)
 		return nil, nil
 	}
 
-	ps.RadioFilling = true
-	redisc.SetPlayback(ctx, r.rdb, ref, ps)
-	defer func() {
-		ps2, _ := redisc.GetPlayback(ctx, r.rdb, ref)
-		if ps2 != nil {
-			ps2.RadioFilling = false
-			redisc.SetPlayback(ctx, r.rdb, ref, ps2)
-		}
-	}()
+	if !redisc.ClaimRadioFilling(ctx, r.rdb, ref) {
+		return nil, nil
+	}
+	defer redisc.ClearRadioFilling(context.Background(), r.rdb, ref)
 
 	filter := repository.TrackFilter{
 		Query:  feature.Filter.Query,

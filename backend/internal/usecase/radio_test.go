@@ -36,6 +36,11 @@ func setupRadioRoom(t *testing.T, rdb *redis.Client, roomID string, autoRadio bo
 	}
 	ps.RadioSeedURL = seedURL
 	redisc.SetPlayback(ctx, rdb, roomID, ps)
+	if ps.RadioFilling {
+		// radio_filling is an independent single-flight marker, not part of
+		// the playback clock written by SetPlayback.
+		redisc.ClaimRadioFilling(ctx, rdb, roomID)
+	}
 	if len(tracks) > 0 {
 		redisc.SetQueue(ctx, rdb, roomID, tracks)
 	}

@@ -40,7 +40,8 @@ function useSessionWebSocket(
   }), [user?.id, user?.username])
 
   const connectWs = useCallback(() => {
-    if (wsRef.current?.readyState === WebSocket.OPEN) return
+    const state = wsRef.current?.readyState
+    if (state === WebSocket.OPEN || state === WebSocket.CONNECTING) return
 
     const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:'
     const params = new URLSearchParams()
@@ -155,6 +156,25 @@ function useSessionWebSocket(
       wsRef.current.send(JSON.stringify(msg))
     }
   }, [])
+
+  // After the tab was hidden or the OS slept the audio may have stalled and
+  // the local clock estimate is stale. Ask the server for a fresh snapshot:
+  // the player re-baselines and catches up to the shared position.
+  useEffect(() => {
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') sendWs({ action: 'state' })
+    }
+    const onOnline = () => {
+      if (wsRef.current && wsRef.current.readyState !== WebSocket.OPEN) connectWs()
+      else sendWs({ action: 'state' })
+    }
+    document.addEventListener('visibilitychange', onVisible)
+    window.addEventListener('online', onOnline)
+    return () => {
+      document.removeEventListener('visibilitychange', onVisible)
+      window.removeEventListener('online', onOnline)
+    }
+  }, [sendWs, connectWs])
 
   useEffect(() => {
     const trackId = room?.current_track?.id ?? null

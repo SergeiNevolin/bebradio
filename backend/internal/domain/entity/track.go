@@ -190,6 +190,31 @@ func (t *Track) StreamURL() string {
 	return t.URL
 }
 
+// Playable reports whether the track has a playable audio URL right now.
+// External sources (youtube/soundcloud/zvuk) start without one and get it
+// stamped by the media cache once the audio is downloaded; playback must not
+// start its clock before then.
+func (t *Track) Playable() bool {
+	if t == nil {
+		return false
+	}
+	return t.StreamURL() != ""
+}
+
+// ResetPlaybackURL forgets a cached derived audio URL for a non-library
+// source. Saved queue rows may outlive the audio cache (S3 objects expire), so
+// rehydrating a queue from Postgres must not trust the stored URL: clearing it
+// makes the media worker re-ensure the object and re-stamp a valid URL.
+// Library-backed tracks (uploads) derive their URL from the row itself and are
+// left untouched.
+func (t *Track) ResetPlaybackURL() {
+	if t == nil || IsLibrarySource(t.Source) {
+		return
+	}
+	t.URL = ""
+	t.LocalPath = ""
+}
+
 func (t *Track) coverURL() string {
 	if !t.HasCover {
 		return ""

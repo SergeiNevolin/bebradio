@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"log/slog"
-	"time"
 
 	"github.com/bebradio/backend-go/internal/config"
 	"github.com/bebradio/backend-go/internal/domain/entity"
@@ -117,13 +116,24 @@ func (h *Handler) HandleWebSocket(conn *websocket.Conn, roomID, access, userID s
 		case "reaction":
 			h.handleReaction(ctx, rm, conn, msg, roomID)
 		case "next":
-			h.handleNext(ctx, rm, conn, roomID)
+			// Manual transport commands are controller-only; a plain
+			// listener's "next" must not skip a track for the whole room.
+			if h.room.IsController(rm, h.manager.GetUserID(roomID, conn)) {
+				h.handleNext(ctx, rm, conn, msg, roomID)
+			}
 		case "prev":
-			h.handlePrev(ctx, rm, conn, roomID)
+			if h.room.IsController(rm, h.manager.GetUserID(roomID, conn)) {
+				h.handlePrev(ctx, rm, conn, roomID)
+			}
 		case "jump":
-			h.handleJump(ctx, rm, conn, msg, roomID)
+			if h.room.IsController(rm, h.manager.GetUserID(roomID, conn)) {
+				h.handleJump(ctx, rm, conn, msg, roomID)
+			}
 		case "seek":
 			h.handleSeek(ctx, rm, conn, msg, roomID)
+		case "state":
+			// Snapshot request (e.g. after the tab became visible again);
+			// the broadcast below answers it with a fresh position.
 		case "sync":
 			// Intentionally ignored: the server wall-clock is authoritative
 			// for playback position, so client reports must never move it.
@@ -200,10 +210,17 @@ func (h *Handler) handleReaction(ctx context.Context, rm *entity.Room, conn *web
 	})
 }
 
-func (h *Handler) handleNext(ctx context.Context, rm *entity.Room, conn *websocket.Conn, roomID string) {
-	changed := h.playback.GoNext(ctx, roomID)
+func (h *Handler) handleNext(ctx context.Context, rm *entity.Room, conn *websocket.Conn, msg map[string]any, roomID string) {
+	var changed bool
+	if trackID, _ := msg["track_id"].(string); trackID != "" {
+		// Idempotent: a second click carrying the already-finished track id
+		// cannot skip the freshly started next track.
+		changed = h.playback.SkipCurrent(ctx, roomID, trackID, "controller-next")
+	} else {
+		// Legacy clients without a track id: unqualified, deduplicated.
+		changed = h.playback.GoNext(ctx, roomID)
+	}
 	if changed {
-		h.media.EnsureRoomMedia(ctx, roomID)
 		if err := h.room.SaveTracks(ctx, rm); err != nil {
 			h.log.Error("save tracks after next failed", "room_id", roomID, "error", err)
 		}
@@ -275,9 +292,13 @@ func (h *Handler) handleSkipVote(ctx context.Context, rm *entity.Room, conn *web
 	listeners, _ := redisc.GetPresenceCount(ctx, h.rdb, roomID)
 
 	if skipThresholdMet(skipCount, listeners) {
-		if h.playback.GoNext(ctx, roomID) {
-			if err := h.room.SaveTracks(ctx, rm); err != nil {
-				h.log.Error("save tracks after skip-vote failed", "room_id", roomID, "error", err)
+		// Only skip the track the vote was about; if the room already moved
+		// on, this is a no-op rather than a skip of the new track.
+		if cur := redisc.CurrentTrack(ctx, h.rdb, roomID); cur != nil {
+			if h.playback.SkipCurrent(ctx, roomID, cur.ID, "skip-vote") {
+				if err := h.room.SaveTracks(ctx, rm); err != nil {
+					h.log.Error("save tracks after skip-vote failed", "room_id", roomID, "error", err)
+				}
 			}
 		}
 		redisc.ResetSkipVotes(ctx, h.rdb, roomID)
@@ -303,13 +324,9 @@ func (h *Handler) backgroundRefill(ctx context.Context, rm *entity.Room, roomID 
 	}
 
 	if appended > 0 {
-		ps, _ := redisc.GetPlayback(ctx, h.rdb, roomID)
-		if ps != nil && !ps.IsPlaying {
-			ps.IsPlaying = true
-			ps.Position = 0
-			ps.LastSyncAt = time.Now()
-			redisc.SetPlayback(ctx, h.rdb, roomID, ps)
-		}
+		// Start the shared clock only if the current track is playable; for
+		// YouTube picks the worker activates playback once the audio is ready.
+		h.playback.SyncAfterEnqueue(ctx, roomID)
 
 		if err := h.room.SaveTracks(ctx, rm); err != nil {
 			h.log.Error("save tracks after refill failed", "room_id", roomID, "error", err)
@@ -363,14 +380,20 @@ func (h *Handler) HandleStreamWebSocket(conn *websocket.Conn, streamID, userID s
 			h.handleSessionReaction(ctx, ref, conn, msg)
 		case "next":
 			if h.stream.IsController(st, h.manager.GetUserID(ref, conn)) {
-				changed := h.playback.GoNext(ctx, ref)
+				var changed bool
+				if trackID, _ := msg["track_id"].(string); trackID != "" {
+					changed = h.playback.SkipCurrent(ctx, ref, trackID, "controller-next")
+				} else {
+					changed = h.playback.GoNext(ctx, ref)
+				}
 				if changed {
-					h.media.EnsureRoomMedia(ctx, ref)
 					if err := h.stream.SaveTracks(ctx, st); err != nil {
 						h.log.Error("save stream tracks after next failed", "stream_id", st.ID, "error", err)
 					}
 				}
 			}
+		case "state":
+			// snapshot request; answered by the broadcast below
 		case "prev":
 			if h.stream.IsController(st, h.manager.GetUserID(ref, conn)) {
 				h.playback.GoPrev(ctx, ref)

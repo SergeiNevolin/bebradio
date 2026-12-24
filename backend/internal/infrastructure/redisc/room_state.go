@@ -82,14 +82,47 @@ const (
 const FeatureMashupRadio = "feature:mashup-radio"
 
 type PlaybackState struct {
-	CurrentIndex     int
+	CurrentIndex int
+	// IsPlaying is true only while the shared playback clock is running.
+	// IsPlaying == false with a non-empty queue means the current track is
+	// waiting for its audio (its URL is not known yet); LoadingSince is the
+	// moment that wait started. There is no user pause.
 	IsPlaying        bool
 	Position         float64
 	LastSyncAt       time.Time
 	CurrentStartedAt time.Time
 	LastAdvanceAt    time.Time
-	RadioSeedURL     string
-	RadioFilling     bool
+	// LoadingSince is non-zero while the current track is waiting for its
+	// audio URL. It is an explicit field (not derived from LastSyncAt) so the
+	// loading timeout can never be confused with an old playback clock anchor.
+	LoadingSince time.Time
+	RadioSeedURL string
+	RadioFilling bool
+}
+
+// Loading reports whether the current track is waiting for its audio.
+func (ps *PlaybackState) Loading() bool {
+	return ps != nil && !ps.IsPlaying && !ps.LoadingSince.IsZero()
+}
+
+// Elapsed is the authoritative playback position at now. The room clock is
+// purely wall-clock based: Position is the offset at LastSyncAt and while the
+// clock runs the elapsed time is added on top. A zero LastSyncAt means "not
+// anchored yet" (no time passes) instead of the year 1.
+func (ps *PlaybackState) Elapsed(now time.Time) float64 {
+	if ps == nil {
+		return 0
+	}
+	pos := ps.Position
+	if ps.IsPlaying && !ps.LastSyncAt.IsZero() {
+		if d := now.Sub(ps.LastSyncAt).Seconds(); d > 0 {
+			pos += d
+		}
+	}
+	if pos < 0 {
+		return 0
+	}
+	return pos
 }
 
 type VoteEntry struct {
@@ -266,6 +299,9 @@ func GetPlayback(ctx context.Context, rdb *redis.Client, session any) (*Playback
 	if v, ok := vals["last_advance_at"]; ok {
 		ps.LastAdvanceAt, _ = time.Parse(time.RFC3339Nano, v)
 	}
+	if v, ok := vals["loading_since"]; ok {
+		ps.LoadingSince, _ = time.Parse(time.RFC3339Nano, v)
+	}
 	if v, ok := vals["radio_seed_url"]; ok {
 		ps.RadioSeedURL = v
 	}
@@ -275,6 +311,9 @@ func GetPlayback(ctx context.Context, rdb *redis.Client, session any) (*Playback
 	return ps, nil
 }
 
+// SetPlayback writes the playback clock/index fields. It deliberately does NOT
+// write radio_filling: that flag is an independent single-flight marker owned
+// by radio.Refill (claim/clear) and must survive concurrent playback writes.
 func SetPlayback(ctx context.Context, rdb *redis.Client, session any, ps *PlaybackState) error {
 	vals := map[string]any{
 		"current_index":      strconv.Itoa(ps.CurrentIndex),
@@ -283,14 +322,38 @@ func SetPlayback(ctx context.Context, rdb *redis.Client, session any, ps *Playba
 		"last_sync_at":       ps.LastSyncAt.Format(time.RFC3339Nano),
 		"current_started_at": ps.CurrentStartedAt.Format(time.RFC3339Nano),
 		"last_advance_at":    ps.LastAdvanceAt.Format(time.RFC3339Nano),
+		"loading_since":      formatOptionalTime(ps.LoadingSince),
 		"radio_seed_url":     ps.RadioSeedURL,
-		"radio_filling":      boolToInt(ps.RadioFilling),
 	}
 	return rdb.HSet(ctx, SessionKey(session, "state"), vals).Err()
 }
 
+// formatOptionalTime formats a zero time as "" instead of the year 1 value, so
+// a missing loading marker round-trips as a zero time.
+func formatOptionalTime(t time.Time) string {
+	if t.IsZero() {
+		return ""
+	}
+	return t.Format(time.RFC3339Nano)
+}
+
 func SetPlaybackField(ctx context.Context, rdb *redis.Client, session any, field, value string) error {
 	return rdb.HSet(ctx, SessionKey(session, "state"), field, value).Err()
+}
+
+// ClaimRadioFilling atomically marks a radio refill as in flight. It returns
+// false when another refill already owns the flag, so two concurrent requests
+// can never both hit the provider and append the same picks.
+func ClaimRadioFilling(ctx context.Context, rdb *redis.Client, session any) bool {
+	ok, err := rdb.HSetNX(ctx, SessionKey(session, "state"), "radio_filling", "1").Result()
+	return err == nil && ok
+}
+
+// ClearRadioFilling releases the single-flight marker claimed by
+// ClaimRadioFilling. The field is deleted (not set to "0") so the next
+// HSetNX claim succeeds.
+func ClearRadioFilling(ctx context.Context, rdb *redis.Client, session any) error {
+	return rdb.HDel(ctx, SessionKey(session, "state"), "radio_filling").Err()
 }
 
 // ---------- Votes (rooms only) ----------
@@ -616,9 +679,15 @@ func buildBaseDict(ctx context.Context, rdb *redis.Client, ref entity.SessionRef
 		queue = append(queue, t.ToDict())
 	}
 
-	position := ps.Position
-	if ps.IsPlaying {
-		position += time.Since(ps.LastSyncAt).Seconds()
+	now := time.Now()
+	position := ps.Elapsed(now)
+	// Never report a position past the end of the current track: the UI and
+	// the player would otherwise show/seek beyond the media while the worker
+	// is about to switch to the next track.
+	if ps.CurrentIndex >= 0 && ps.CurrentIndex < len(tracks) {
+		if d := tracks[ps.CurrentIndex].Duration; d > 0 && position > float64(d) {
+			position = float64(d)
+		}
 	}
 
 	result := map[string]any{
@@ -629,6 +698,7 @@ func buildBaseDict(ctx context.Context, rdb *redis.Client, ref entity.SessionRef
 		"queue":           queue,
 		"current_index":   ps.CurrentIndex,
 		"is_playing":      ps.IsPlaying,
+		"loading":         ps.Loading(),
 		"position":        position,
 		"user_count":      len(listeners),
 		"listeners":       listeners,
@@ -670,10 +740,7 @@ func GetCurrentPosition(ctx context.Context, rdb *redis.Client, session any) flo
 	if ps == nil {
 		return 0
 	}
-	if ps.IsPlaying {
-		return ps.Position + time.Since(ps.LastSyncAt).Seconds()
-	}
-	return ps.Position
+	return ps.Elapsed(time.Now())
 }
 
 func GetTrackVotes(ctx context.Context, rdb *redis.Client, session any, trackID string) (likes, dislikes int) {

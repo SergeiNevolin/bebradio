@@ -88,7 +88,7 @@ func main() {
 	searchUC := usecase.NewSearchUsecase(mediaClient, cfg, log)
 	mediaUC := usecase.NewMediaUsecase(mediaClient, cfg, log, rdb)
 	trackUC := usecase.NewTrackUsecase(trackRepo, mediaClient, cfg, log)
-	playbackUC := usecase.NewPlaybackUsecase(rdb)
+	playbackUC := usecase.NewPlaybackUsecase(rdb, log)
 	chatUC := usecase.NewChatUsecase(roomRepo, log, rdb, sessionRepo)
 	radioUC := usecase.NewRadioUsecase(mediaClient, trackRepo, cfg, log, rdb)
 	mashupRefiller := usecase.NewMashupRadioRefiller(trackRepo, cfg, log, rdb)

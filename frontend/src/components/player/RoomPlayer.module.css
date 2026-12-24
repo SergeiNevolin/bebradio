@@ -22,6 +22,51 @@
   justify-content: center;
 }
 
+.playerLoadingOverlay {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  border-radius: 12px;
+  overflow: hidden;
+  color: var(--text);
+  font-size: 16px;
+  font-weight: 600;
+  pointer-events: none;
+}
+
+.playerLoadingBackdrop {
+  position: absolute;
+  inset: 0;
+  background: var(--surface);
+  opacity: 0.82;
+  backdrop-filter: blur(2px);
+}
+
+.playerLoadingText {
+  position: relative;
+}
+
+.playerLoadingSpinner {
+  position: relative;
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+  border: 2px solid rgba(var(--primary-r), var(--primary-g), var(--primary-b), 0.35);
+  border-top-color: var(--primary);
+  border-radius: 50%;
+  animation: playerLoadingSpin 0.7s linear infinite;
+}
+
+@keyframes playerLoadingSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
 .playerHead {
   display: flex;
   gap: 20px;

@@ -300,3 +300,237 @@ test.describe('Queue race safety', () => {
     }
   })
 })
+
+/** Sends one raw WS command with the page's own identity (owner or guest). */
+async function sendWsCommand(page: Page, code: string, message: unknown) {
+  await page.evaluate(
+    async ({ innerCode, innerMessage }) => {
+      const token = localStorage.getItem('token') || ''
+      const proto = location.protocol === 'https:' ? 'wss:' : 'ws:'
+      const params = new URLSearchParams()
+      if (token) params.set('token', token)
+      const ws = new WebSocket(`${proto}//${location.host}/ws/rooms/${innerCode}?${params.toString()}`)
+      await new Promise<void>((resolve, reject) => {
+        const timer = setTimeout(() => reject(new Error('ws open timeout')), 5000)
+        ws.onopen = () => {
+          clearTimeout(timer)
+          resolve()
+        }
+        ws.onerror = () => {
+          clearTimeout(timer)
+          reject(new Error('ws error'))
+        }
+      })
+      ws.send(JSON.stringify({ action: 'hello', user_id: '', username: 'raw-helper' }))
+      ws.send(JSON.stringify(innerMessage))
+      await new Promise((r) => setTimeout(r, 150))
+      ws.close()
+    },
+    { innerCode: code, innerMessage: message },
+  )
+}
+
+test.describe('Server-authoritative switching', () => {
+  test('late ended hints and non-controller skips cannot skip the next track', async ({ browser }) => {
+    test.slow()
+    test.setTimeout(150_000)
+    const suffix = uniqueId()
+    const titles = [`E2E Auth1 ${suffix}`, `E2E Auth2 ${suffix}`, `E2E Auth3 ${suffix}`]
+
+    const ctxA = await browser.newContext()
+    const pageA = await ctxA.newPage()
+    await register(pageA, 'auth')
+    // Generated tones: 6s + 8s + 6s. Track 2 is the "must not be skipped" one.
+    await uploadTone(pageA, titles[0], 6)
+    await uploadTone(pageA, titles[1], 8)
+    await uploadTone(pageA, titles[2], 6)
+    const code = await createRoom(pageA, `Authority Room ${suffix}`)
+    const id1 = await libraryIdByTitle(pageA, suffix, titles[0])
+    const id2 = await libraryIdByTitle(pageA, suffix, titles[1])
+    const id3 = await libraryIdByTitle(pageA, suffix, titles[2])
+
+    const { ctx: ctxB, page: pageB } = await joinAsSecondUser(browser, 'authguest', code)
+    try {
+      for (const id of [id1, id2, id3]) {
+        const res = await apiCall(pageA, 'POST', `/api/rooms/${code}/queue`, { track_id: id })
+        expect(res.status).toBe(200)
+      }
+      const audioA = pageA.locator('audio').first()
+      const audioB = pageB.locator('audio').first()
+      const srcFor = (id: string) => new RegExp(`/api/tracks/${id}/audio`)
+
+      // Both listeners ended track 1: the room must land on track 2 (not 3).
+      await expect(audioA).toHaveAttribute('src', srcFor(id2), { timeout: 30000 })
+      await expect(audioB).toHaveAttribute('src', srcFor(id2), { timeout: 30000 })
+      await expect(pageA.getByRole('heading', { name: 'Queue (2)' })).toBeVisible()
+
+      // Late "ended" for the already finished track 1 from both listeners,
+      // a non-controller "next" (with and without track id) must all be no-ops.
+      await sendWsCommand(pageA, code, { action: 'ended', track_id: id1 })
+      await sendWsCommand(pageB, code, { action: 'ended', track_id: id1 })
+      await sendWsCommand(pageB, code, { action: 'next', track_id: id2 })
+      await sendWsCommand(pageB, code, { action: 'next' })
+      await pageA.waitForTimeout(700)
+
+      await expect(audioA).toHaveAttribute('src', srcFor(id2))
+      await expect(audioB).toHaveAttribute('src', srcFor(id2))
+      await expect(pageA.getByRole('heading', { name: 'Queue (2)' })).toBeVisible()
+
+      // The controller may skip the current track by id; the same command
+      // replayed with the now-stale id must not skip the following track.
+      await sendWsCommand(pageA, code, { action: 'next', track_id: id2 })
+      await expect(audioA).toHaveAttribute('src', srcFor(id3), { timeout: 15000 })
+      await expect(audioB).toHaveAttribute('src', srcFor(id3), { timeout: 15000 })
+      await sendWsCommand(pageA, code, { action: 'next', track_id: id2 })
+      await pageA.waitForTimeout(500)
+      await expect(audioA).toHaveAttribute('src', srcFor(id3))
+      await expect(pageA.getByRole('heading', { name: 'Queue (1)' })).toBeVisible()
+
+      // The last tone plays out and the queue drains on its own.
+      await expect(pageA.getByText('No tracks yet. Add something above.')).toBeVisible({ timeout: 30000 })
+      await expect(pageB.getByText('No tracks yet. Add something above.')).toBeVisible({ timeout: 15000 })
+    } finally {
+      await ctxB.close()
+      await ctxA.close()
+    }
+  })
+})
+
+test.describe('Reload resync', () => {
+  test('a reloaded listener resumes at the shared position instead of restarting', async ({ browser }) => {
+    test.slow()
+    test.setTimeout(120_000)
+    const suffix = uniqueId()
+    const first = `E2E Reload1 ${suffix}`
+    const second = `E2E Reload2 ${suffix}`
+    const ctxA = await browser.newContext()
+    const pageA = await ctxA.newPage()
+    await register(pageA, 'reload')
+    await uploadTone(pageA, first, 10)
+    await uploadTone(pageA, second, 8)
+    const code = await createRoom(pageA, `Reload Room ${suffix}`)
+    const id1 = await libraryIdByTitle(pageA, suffix, first)
+    const id2 = await libraryIdByTitle(pageA, suffix, second)
+    const { ctx: ctxB, page: pageB } = await joinAsSecondUser(browser, 'reloadguest', code)
+    try {
+      for (const id of [id1, id2]) {
+        expect((await apiCall(pageA, 'POST', `/api/rooms/${code}/queue`, { track_id: id })).status).toBe(200)
+      }
+      const audioA = pageA.locator('audio').first()
+      const audioB = pageB.locator('audio').first()
+      const srcFor = (id: string) => new RegExp(`/api/tracks/${id}/audio`)
+      await expect(audioA).toHaveAttribute('src', srcFor(id1), { timeout: 15000 })
+      await expect(audioB).toHaveAttribute('src', srcFor(id1), { timeout: 15000 })
+
+      await pageA.waitForTimeout(2500)
+      const before = await audioTime(pageA)
+      expect(before).toBeGreaterThan(1.5)
+
+      await pageB.reload()
+
+      // After reconnect the guest is on the same track near the live position
+      // (not restarted from 0): the single deck aligns to the server clock.
+      await expect(audioB).toHaveAttribute('src', srcFor(id1), { timeout: 15000 })
+      await expect
+        .poll(async () => Math.abs((await audioTime(pageB)) - (await audioTime(pageA))), {
+          timeout: 10000,
+        })
+        .toBeLessThan(2)
+      const after = await audioTime(pageB)
+      expect(after).toBeGreaterThan(1.5)
+      expect(after).toBeGreaterThan(before - 1)
+
+      // Both listeners then follow the natural transition to the second tone
+      // and the queue drains.
+      await expect(audioA).toHaveAttribute('src', srcFor(id2), { timeout: 30000 })
+      await expect(audioB).toHaveAttribute('src', srcFor(id2), { timeout: 30000 })
+      await expect(pageA.getByText('No tracks yet. Add something above.')).toBeVisible({ timeout: 30000 })
+      await expect(pageB.getByText('No tracks yet. Add something above.')).toBeVisible({ timeout: 15000 })
+    } finally {
+      await ctxB.close()
+      await ctxA.close()
+    }
+  })
+})
+
+test.describe('Multi-listener skip vote', () => {
+  test('skip vote needs both listeners and advances exactly one track', async ({ browser }) => {
+    test.slow()
+    test.setTimeout(120_000)
+    const suffix = uniqueId()
+    const first = `E2E SkipVote1 ${suffix}`
+    const second = `E2E SkipVote2 ${suffix}`
+    const ctxA = await browser.newContext()
+    const pageA = await ctxA.newPage()
+    await register(pageA, 'skipvote')
+    await uploadTone(pageA, first, 12)
+    await uploadTone(pageA, second, 8)
+    const code = await createRoom(pageA, `SkipVote Room ${suffix}`)
+    const id1 = await libraryIdByTitle(pageA, suffix, first)
+    const id2 = await libraryIdByTitle(pageA, suffix, second)
+    const { ctx: ctxB, page: pageB } = await joinAsSecondUser(browser, 'skipvoteguest', code)
+    try {
+      for (const id of [id1, id2]) {
+        expect((await apiCall(pageA, 'POST', `/api/rooms/${code}/queue`, { track_id: id })).status).toBe(200)
+      }
+      const audioA = pageA.locator('audio').first()
+      const audioB = pageB.locator('audio').first()
+      const srcFor = (id: string) => new RegExp(`/api/tracks/${id}/audio`)
+      await expect(audioA).toHaveAttribute('src', srcFor(id1), { timeout: 15000 })
+      await expect(audioB).toHaveAttribute('src', srcFor(id1), { timeout: 15000 })
+
+      // One vote out of two listeners is not a strict majority: still track 1.
+      await pageA.getByTitle('Vote to skip').click()
+      await expect(pageB.getByText(/Skip \(1\)/)).toBeVisible({ timeout: 10000 })
+      await pageA.waitForTimeout(400)
+      await expect(audioA).toHaveAttribute('src', srcFor(id1))
+      await expect(audioB).toHaveAttribute('src', srcFor(id1))
+
+      // The second vote reaches the majority: exactly one advance to track 2.
+      await pageB.getByTitle('Vote to skip').click()
+      await expect(audioA).toHaveAttribute('src', srcFor(id2), { timeout: 15000 })
+      await expect(audioB).toHaveAttribute('src', srcFor(id2), { timeout: 15000 })
+      await expect(pageA.getByRole('heading', { name: 'Queue (1)' })).toBeVisible()
+      await expect(pageB.getByRole('heading', { name: 'Queue (1)' })).toBeVisible()
+
+      // Track 2 plays out naturally and drains the queue.
+      await expect(pageA.getByText('No tracks yet. Add something above.')).toBeVisible({ timeout: 30000 })
+      await expect(pageB.getByText('No tracks yet. Add something above.')).toBeVisible({ timeout: 15000 })
+    } finally {
+      await ctxB.close()
+      await ctxA.close()
+    }
+  })
+})
+
+test.describe('Server-driven timeline', () => {
+  test('advances to the next tone while nobody is in the room', async ({ page }) => {
+    test.slow()
+    test.setTimeout(120_000)
+    const suffix = uniqueId()
+    const first = `E2E Solo1 ${suffix}`
+    const second = `E2E Solo2 ${suffix}`
+    await register(page, 'solo')
+    await uploadTone(page, first, 4)
+    await uploadTone(page, second, 10)
+    const code = await createRoom(page, `Solo Room ${suffix}`)
+    const id1 = await libraryIdByTitle(page, suffix, first)
+    const id2 = await libraryIdByTitle(page, suffix, second)
+    for (const id of [id1, id2]) {
+      expect((await apiCall(page, 'POST', `/api/rooms/${code}/queue`, { track_id: id })).status).toBe(200)
+    }
+    const srcFor = (id: string) => new RegExp(`/api/tracks/${id}/audio`)
+    await expect(page.locator('audio').first()).toHaveAttribute('src', srcFor(id1), { timeout: 15000 })
+
+    // Leave the room: there are no listeners and no connected clients at all.
+    // The 4s tone must still finish on the server clock and the room must move
+    // to the 10s tone on its own.
+    await page.goto(`${BASE}/`)
+    await page.waitForTimeout(6000)
+
+    await page.goto(`${BASE}/room/${code}`)
+    await expect(page.locator('audio').first()).toHaveAttribute('src', srcFor(id2), { timeout: 10000 })
+    await expect(page.getByRole('heading', { name: 'Queue (1)' })).toBeVisible()
+    await expect(page.getByText('No tracks yet. Add something above.')).toBeVisible({ timeout: 30000 })
+  })
+})

@@ -166,7 +166,6 @@ export default function Stream() {
             <ReactionsOverlay items={reactions} />
             <RoomPlayer
               track={stream.current_track ?? null}
-              nextTrack={stream.queue?.[(stream.current_index ?? 0) + 1] ?? null}
               isPlaying={stream.is_playing ?? false}
               position={stream.position ?? 0}
               onPlayback={handlePlayback}

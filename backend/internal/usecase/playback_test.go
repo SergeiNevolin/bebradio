@@ -142,14 +142,14 @@ func TestGoNextSetsPlaying(t *testing.T) {
 	roomID := "X"
 
 	uc := NewPlaybackUsecase(rdb)
-	tracks := []*entity.Track{{ID: "t1"}, {ID: "t2"}}
+	tracks := []*entity.Track{{ID: "t1", URL: "/api/music/t1"}, {ID: "t2", URL: "/api/music/t2"}}
 	ps := &redisc.PlaybackState{CurrentIndex: 0}
 	setupPlaybackRoom(t, rdb, roomID, tracks, ps)
 
 	uc.GoNext(ctx, roomID)
 	newPs, _ := redisc.GetPlayback(ctx, rdb, roomID)
 	if !newPs.IsPlaying {
-		t.Error("expected is_playing true after advancing to next track")
+		t.Error("expected is_playing true after advancing to a ready track")
 	}
 }
 
@@ -300,14 +300,14 @@ func TestGoPrevSetsPlaying(t *testing.T) {
 	roomID := "X"
 
 	uc := NewPlaybackUsecase(rdb)
-	tracks := []*entity.Track{{ID: "t1"}, {ID: "t2"}}
+	tracks := []*entity.Track{{ID: "t1", URL: "/api/music/t1"}, {ID: "t2", URL: "/api/music/t2"}}
 	ps := &redisc.PlaybackState{CurrentIndex: 1, IsPlaying: false}
 	setupPlaybackRoom(t, rdb, roomID, tracks, ps)
 
 	uc.GoPrev(ctx, roomID)
 	newPs, _ := redisc.GetPlayback(ctx, rdb, roomID)
 	if !newPs.IsPlaying {
-		t.Error("expected is_playing true after go_prev")
+		t.Error("expected is_playing true after go_prev to a ready track")
 	}
 }
 

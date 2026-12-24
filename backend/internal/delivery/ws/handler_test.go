@@ -20,15 +20,16 @@ import (
 var handlerLog = slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: slog.LevelError}))
 
 type handlerDeps struct {
-	manager   *ConnectionManager
-	room      *usecase.RoomUsecase
-	roomRepo  *repository.MockRoomRepo
-	userRepo  *repository.MockUserRepo
-	trackRepo *repository.MockTrackRepo
-	radio     *usecase.RadioUsecase
-	media     *usecase.MediaUsecase
-	handler   *Handler
-	rdb       *redis.Client
+	manager     *ConnectionManager
+	room        *usecase.RoomUsecase
+	roomRepo    *repository.MockRoomRepo
+	userRepo    *repository.MockUserRepo
+	trackRepo   *repository.MockTrackRepo
+	radio       *usecase.RadioUsecase
+	media       *usecase.MediaUsecase
+	mediaClient *repository.MockMediaClient
+	handler     *Handler
+	rdb         *redis.Client
 }
 
 func setupHandler(t *testing.T) *handlerDeps {
@@ -60,15 +61,16 @@ func setupHandler(t *testing.T) *handlerDeps {
 	handler := NewHandler(manager, roomUC, playbackUC, chatUC, radioUC, mediaUC, cfg, rdb, handlerLog)
 
 	return &handlerDeps{
-		manager:   manager,
-		room:      roomUC,
-		roomRepo:  roomRepo,
-		userRepo:  userRepo,
-		trackRepo: trackRepo,
-		radio:     radioUC,
-		media:     mediaUC,
-		handler:   handler,
-		rdb:       rdb,
+		manager:     manager,
+		room:        roomUC,
+		roomRepo:    roomRepo,
+		userRepo:    userRepo,
+		trackRepo:   trackRepo,
+		radio:       radioUC,
+		media:       mediaUC,
+		mediaClient: mediaClient,
+		handler:     handler,
+		rdb:         rdb,
 	}
 }
 
@@ -312,7 +314,7 @@ func TestBackgroundRefillRespectsMaxDuration(t *testing.T) {
 	}
 }
 
-func TestBackgroundRefillSetsIsPlaying(t *testing.T) {
+func TestBackgroundRefillWaitsForMediaBeforePlaying(t *testing.T) {
 	d := setupHandler(t)
 	ctx := context.Background()
 
@@ -344,8 +346,11 @@ func TestBackgroundRefillSetsIsPlaying(t *testing.T) {
 	d.handler.backgroundRefill(ctx, rm, rm.ID)
 
 	finalPs, _ := redisc.GetPlayback(ctx, d.rdb, rm.ID)
-	if !finalPs.IsPlaying {
-		t.Error("expected IsPlaying true after refill adds tracks to empty queue")
+	// Radio picks are YouTube tracks without a playable URL yet. The room
+	// clock must stay stopped instead of playing silence / starting in the
+	// middle; the worker activates it once the audio is downloaded.
+	if finalPs.IsPlaying {
+		t.Error("expected IsPlaying false until the refilled track audio is ready")
 	}
 }
 
@@ -427,5 +432,81 @@ func TestPlainRoomSeekGatedToControllers(t *testing.T) {
 	d.handler.handleSeek(ctx, plain, boundConn(d, "P2", "owner1"), seek, "P2")
 	if ps, _ := redisc.GetPlayback(ctx, d.rdb, "P2"); ps.Position != 42 {
 		t.Fatalf("owner seek must move room position, got %v", ps.Position)
+	}
+}
+
+// Regression: handleNext used to call EnsureRoomMedia synchronously inside the
+// WebSocket read loop, freezing the room (and a downloading worker tick
+// freezing every room) for the whole media download. Switching to a track
+// whose audio is not cached must return immediately and hold the clock.
+func TestHandleNextDoesNotRunMediaDownloadSynchronously(t *testing.T) {
+	d := setupHandler(t)
+	ctx := context.Background()
+	roomID := "NEXTASYNC"
+	rm := entity.NewRoom(roomID, "Test", "owner1")
+	tracks := []*entity.Track{
+		{ID: "t1", URL: "/api/music/t1", Duration: 100},
+		{ID: "t2", Source: entity.TrackSourceZvuk, MediaID: "m2", Duration: 100},
+	}
+	storeRoomRedis(t, d, rm, tracks, &redisc.PlaybackState{CurrentIndex: 0, IsPlaying: true, LastSyncAt: time.Now()})
+
+	ensureCalled := false
+	d.mediaClient.EnsureFn = func(items []map[string]any) ([]string, error) {
+		ensureCalled = true
+		return nil, nil
+	}
+
+	done := make(chan struct{})
+	go func() {
+		d.handler.handleNext(ctx, rm, nil, map[string]any{"action": "next"}, roomID)
+		close(done)
+	}()
+	select {
+	case <-done:
+	case <-time.After(time.Second):
+		t.Fatal("handleNext blocked on media download")
+	}
+	if ensureCalled {
+		t.Fatal("handleNext must not download media synchronously; the worker does it in the background")
+	}
+	ps, _ := redisc.GetPlayback(ctx, d.rdb, roomID)
+	if ps.IsPlaying || ps.Position != 0 {
+		t.Fatalf("next track without audio URL must be held at 0, got %+v", ps)
+	}
+
+	// When the media worker stamps the URL, Activate starts the track at 0.
+	q, _ := redisc.GetQueue(ctx, d.rdb, roomID)
+	q[0].URL = "/api/music/m2"
+	redisc.SetQueueAt(ctx, d.rdb, roomID, 0, q[0])
+	if !d.handler.playback.Activate(ctx, roomID) {
+		t.Fatal("expected Activate to start the loaded next track")
+	}
+	ps, _ = redisc.GetPlayback(ctx, d.rdb, roomID)
+	if !ps.IsPlaying || ps.Elapsed(time.Now()) > 1 {
+		t.Fatalf("expected playback to start at 0 once ready, got %+v elapsed=%v", ps, ps.Elapsed(time.Now()))
+	}
+}
+
+// Controller "next" carrying the current track id is idempotent too: a
+// double-click with the same id cannot skip two tracks.
+func TestHandleNextWithTrackIDIsIdempotent(t *testing.T) {
+	d := setupHandler(t)
+	ctx := context.Background()
+	roomID := "WSNEXT"
+	rm := entity.NewRoom(roomID, "Next", "owner1")
+	tracks := []*entity.Track{
+		{ID: "t1", URL: "/api/music/t1"},
+		{ID: "t2", URL: "/api/music/t2"},
+		{ID: "t3", URL: "/api/music/t3"},
+	}
+	storeRoomRedis(t, d, rm, tracks, &redisc.PlaybackState{CurrentIndex: 0, IsPlaying: true, LastSyncAt: time.Now()})
+	msg := map[string]any{"action": "next", "track_id": "t1"}
+
+	d.handler.handleNext(ctx, rm, nil, msg, roomID)
+	d.handler.handleNext(ctx, rm, nil, msg, roomID)
+
+	q, _ := redisc.GetQueue(ctx, d.rdb, roomID)
+	if len(q) != 2 || q[0].ID != "t2" || q[1].ID != "t3" {
+		t.Fatalf("expected exactly one advance to [t2 t3], got %+v", q)
 	}
 }

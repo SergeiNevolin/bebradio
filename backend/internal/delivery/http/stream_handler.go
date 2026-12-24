@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"net/http"
 	"strings"
-	"time"
 
 	"github.com/bebradio/backend-go/internal/domain/entity"
 	"github.com/bebradio/backend-go/internal/domain/repository"
@@ -166,18 +165,7 @@ func (s *Server) handleAddToStreamQueue(w http.ResponseWriter, r *http.Request) 
 		}
 	}
 	redisc.AppendTrack(ctx, s.rdb, st.Ref(), track)
-	queueLen, _ := redisc.GetQueueLen(ctx, s.rdb, st.Ref())
-	if queueLen == 1 {
-		ps, _ := redisc.GetPlayback(ctx, s.rdb, st.Ref())
-		if ps == nil {
-			ps = &redisc.PlaybackState{}
-		}
-		ps.IsPlaying = true
-		ps.Position = 0
-		ps.LastSyncAt = time.Now()
-		ps.CurrentStartedAt = time.Now()
-		redisc.SetPlayback(ctx, s.rdb, st.Ref(), ps)
-	}
+	s.playback.SyncAfterEnqueue(ctx, st.Ref())
 	s.addMu.Unlock()
 
 	go func() {
@@ -343,17 +331,7 @@ func (s *Server) handleStreamRefill(w http.ResponseWriter, r *http.Request) {
 		added = append(added, track.ToDict())
 	}
 	if len(added) > 0 {
-		ps, _ := redisc.GetPlayback(ctx, s.rdb, st.Ref())
-		if ps == nil {
-			ps = &redisc.PlaybackState{}
-		}
-		if !ps.IsPlaying {
-			ps.IsPlaying = true
-			ps.Position = 0
-			ps.LastSyncAt = time.Now()
-			ps.CurrentStartedAt = time.Now()
-			redisc.SetPlayback(ctx, s.rdb, st.Ref(), ps)
-		}
+		s.playback.SyncAfterEnqueue(ctx, st.Ref())
 	}
 	s.addMu.Unlock()
 

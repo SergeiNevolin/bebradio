@@ -53,7 +53,19 @@ func (uc *RoomUsecase) GetOrLoadRoom(ctx context.Context, roomID string) (*entit
 	if acquired && uc.sessionRepo != nil {
 		tracks, _ := uc.sessionRepo.LoadTracks(ref)
 		if len(tracks) > 0 {
+			// Saved audio URLs for external sources may outlive the media cache
+			// (S3 objects expire). Clear them on hydration so the worker
+			// re-ensures the audio instead of handing clients a 404 URL.
+			for _, t := range tracks {
+				t.ResetPlaybackURL()
+			}
 			redisc.SetQueue(ctx, uc.rdb, ref, tracks)
+			// Redis state was lost together with the queue: restore a clean
+			// stopped playback state so the worker can start the current
+			// track instead of treating the session as having no playback.
+			if ps, _ := redisc.GetPlayback(ctx, uc.rdb, ref); ps == nil {
+				redisc.SetPlayback(ctx, uc.rdb, ref, &redisc.PlaybackState{})
+			}
 		}
 		messages, _ := uc.sessionRepo.LoadMessages(ref)
 		for _, m := range messages {

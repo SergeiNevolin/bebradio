@@ -4,7 +4,7 @@ import { useVolume } from './useVolume'
 
 /**
  * A single-<audio> player for the standalone /mashups page. No dual decks and no
- * server timeline sync — useGaplessPlayer is built around a shared room clock and
+ * server timeline sync — useSyncedPlayer is built around a shared room clock and
  * would be overkill here. Volume comes from the shared useVolume() hook so it
  * stays in step with the room player and survives reloads.
  *
@@ -383,4 +383,3 @@ export function useMashupPlayer() {
 }
 
 export type MashupPlayer = ReturnType<typeof useMashupPlayer>
-

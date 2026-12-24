@@ -80,6 +80,8 @@ export interface RoomState {
   queue: Track[]
   current_index: number
   is_playing: boolean
+  // True while the current track is waiting for its audio to be downloaded.
+  loading?: boolean
   position: number
   current_track: Track | null
   user_count: number

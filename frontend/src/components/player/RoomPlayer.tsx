@@ -1,19 +1,15 @@
-import { memo, useCallback, useEffect } from 'react'
+import { memo, useEffect } from 'react'
 import type { Track } from '../../types'
 import TrackArt from '../media/TrackArt'
 import SeekBar from './SeekBar'
 import VolumeControl from './VolumeControl'
-import { useGaplessPlayer } from '../../hooks/useGaplessPlayer'
+import { useSyncedPlayer } from '../../hooks/useSyncedPlayer'
 import { useVolume } from '../../hooks/useVolume'
 import { PlayIcon, SkipIcon, ThumbDownIcon, ThumbUpIcon } from './icons'
 import styles from './RoomPlayer.module.css'
 
-/** Seconds of overlap between tracks. 0 would disable crossfading. */
-const CROSSFADE_SECONDS = 3
-
 interface RoomPlayerProps {
   track: Track | null
-  nextTrack?: Track | null
   isPlaying: boolean
   position: number
   onPlayback: (action: string, extra?: Record<string, unknown>) => void
@@ -32,7 +28,6 @@ interface RoomPlayerProps {
 
 function RoomPlayer({
   track,
-  nextTrack,
   isPlaying,
   position,
   onPlayback,
@@ -46,33 +41,22 @@ function RoomPlayer({
   canVote = true,
   canSkip = false,
 }: RoomPlayerProps) {
-  const onEnded = useCallback(() => onPlayback('next'), [onPlayback])
-  // Kept while the hook still accepts it; the server ignores client reports
-  // (authoritative wall-clock), so this is intentionally never invoked.
-  const onSync = useCallback((_p: number) => {}, [])
-
   const { volume, muted, setVolume, toggleMute } = useVolume()
 
   const {
-    deckRefs,
+    audioRef,
     position: localPos,
     duration,
     needsGesture,
-    crossfading,
     unlock,
-    seek: seekTo,
-  } = useGaplessPlayer({
+    resync,
+  } = useSyncedPlayer({
     trackId: track?.id,
     src: track?.url,
-    nextTrackId: nextTrack?.id,
-    nextSrc: nextTrack?.url,
     isPlaying,
     serverPosition: position,
     volume,
     muted,
-    crossfadeSeconds: CROSSFADE_SECONDS,
-    onEnded,
-    onSync,
   })
 
   // Keyboard shortcuts: space snaps local playback to the room clock
@@ -85,7 +69,7 @@ function RoomPlayer({
 
       if (e.code === 'Space') {
         e.preventDefault()
-        if (isPlaying) seekTo(position)
+        if (isPlaying) resync()
       } else if (e.code === 'ArrowUp') {
         e.preventDefault()
         setVolume(volume + 0.1)
@@ -96,16 +80,24 @@ function RoomPlayer({
     }
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [track, isPlaying, position, volume, seekTo, setVolume])
+  }, [track, isPlaying, volume, resync, setVolume])
 
   const hasVoted = !!track && skipVoters.includes(currentUserId)
   const skipCount = skipVoters.length
   const voteTotal = likes + dislikes
+  const isLoading = !!track && !track.url
 
   return (
-    <div className={`${styles.player}${crossfading ? ' is-crossfading' : ''}`}>
-      <audio ref={deckRefs[0]} preload="auto" />
-      <audio ref={deckRefs[1]} preload="auto" />
+    <div className={styles.player}>
+      <audio ref={audioRef} preload="auto" />
+
+      {isLoading && (
+        <div className={styles.playerLoadingOverlay} role="status" aria-live="polite">
+          <span className={styles.playerLoadingBackdrop} aria-hidden="true" />
+          <span className={styles.playerLoadingSpinner} aria-hidden="true" />
+          <span className={styles.playerLoadingText}>Загрузка трека…</span>
+        </div>
+      )}
 
       {needsGesture && track && (
         <button type="button" className={styles.playerUnlock} onClick={unlock}>
@@ -147,7 +139,7 @@ function RoomPlayer({
               <button
                 type="button"
                 className={styles.playerChip}
-                onClick={() => onPlayback('next')}
+                onClick={() => onPlayback('next', { track_id: track.id })}
                 title="Skip to next track"
               >
                 <SkipIcon size={14} /> Skip

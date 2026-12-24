@@ -33,8 +33,7 @@ interface VolumeControls {
 
 /**
  * Playback volume + mute state, persisted to localStorage. Applying the value
- * to the actual media element(s) is the player's job — with crossfade there
- * is more than one element and the ramp needs to own their `.volume`.
+ * to the actual media element is the shared player's job.
  */
 export function useVolume(): VolumeControls {
   const [volume, setVolumeState] = useState(readStored)

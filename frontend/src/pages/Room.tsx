@@ -208,7 +208,6 @@ export default function Room() {
             <ReactionsOverlay items={reactions} />
             <RoomPlayer
               track={room?.current_track ?? null}
-              nextTrack={room?.queue?.[(room?.current_index ?? 0) + 1] ?? null}
               isPlaying={room?.is_playing ?? false}
               position={room?.position ?? 0}
               onPlayback={handlePlayback}
