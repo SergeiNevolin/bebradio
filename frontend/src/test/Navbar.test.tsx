@@ -34,6 +34,20 @@ describe('Navbar', () => {
     expect(screen.getByText('bebradio')).toHaveAttribute('href', '/')
   })
 
+  it('shows the Telegram link in the header', () => {
+    renderNavbar()
+    const link = screen.getByRole('link', { name: 'bebradio в Telegram' })
+    expect(link).toHaveAttribute('href', 'https://t.me/bebradio')
+    expect(link).toHaveAttribute('target', '_blank')
+    expect(link).toHaveAttribute('rel', 'noopener noreferrer')
+  })
+
+  it('keeps the Telegram link for signed-in users', () => {
+    mockUser = { id: '1', username: 'alice' }
+    renderNavbar()
+    expect(screen.getByRole('link', { name: 'bebradio в Telegram' })).toBeInTheDocument()
+  })
+
   it('calls onBurger from the menu button', () => {
     const { onBurger } = renderNavbar()
     fireEvent.click(screen.getByRole('button', { name: 'Меню разделов' }))

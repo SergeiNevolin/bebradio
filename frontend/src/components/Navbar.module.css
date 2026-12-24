@@ -55,6 +55,36 @@
   justify-self: end;
 }
 
+.navbarTelegram {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 11px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  text-decoration: none;
+  transition: background 0.15s, border-color 0.15s;
+}
+
+.navbarTelegram svg {
+  flex-shrink: 0;
+  color: #229ed9;
+}
+
+.navbarTelegram:hover {
+  background: var(--surface-hover);
+  border-color: var(--text-muted);
+  color: var(--text);
+}
+
 /* Search wrapper is transparent on desktop so the grid stays 3-column. */
 .navbarSearchWrap {
   display: contents;
@@ -227,6 +257,16 @@
 
   .navbarRight {
     gap: 8px;
+  }
+
+  /* На узком экране оставляем только иконку, чтобы не сжимать поиск. */
+  .navbarTelegram {
+    width: 30px;
+    padding: 0;
+  }
+
+  .navbarTelegramLabel {
+    display: none;
   }
 
   .navbarDropdown {

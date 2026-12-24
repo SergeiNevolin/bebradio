@@ -45,6 +45,19 @@ export default function Navbar({ onBurger }: { onBurger: () => void }) {
           <SearchBar />
         </div>
         <div className={styles.navbarRight}>
+          <a
+            href="https://t.me/bebradio"
+            className={styles.navbarTelegram}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label="bebradio в Telegram"
+            title="Мы в Telegram"
+          >
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path d="M21.94 4.3a1.18 1.18 0 00-1.2-.2L2.6 11.06c-.66.26-.64 1.2.03 1.42l4.62 1.52 1.73 5.53c.18.58.92.72 1.3.25l2.52-3.05 4.7 3.46c.47.35 1.14.1 1.27-.48l3.5-14.2a1.18 1.18 0 00-.33-1.21zM8.98 13.44l8.9-5.6-7.35 6.8-.28 3.1-1.27-4.3z" />
+            </svg>
+            <span className={styles.navbarTelegramLabel}>Telegram</span>
+          </a>
           {user ? (
             <div className={styles.navbarUserMenu} ref={menuRef}>
               <button
