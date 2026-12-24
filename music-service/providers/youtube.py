@@ -125,8 +125,6 @@ class YouTubeProvider:
                 urls.append(f"https://www.youtube.com/watch?v={related_id}")
         return urls
 
-    _SUB_LANGS = "en,en-orig,ru,ru-orig"
-
     def download(self, source_url: str, output_path: Path) -> bool:
         audio_tmpl = str(output_path.with_suffix(".%(ext)s"))
         if not self._run([
@@ -134,25 +132,6 @@ class YouTubeProvider:
             "-o", audio_tmpl, source_url,
         ], 120):
             return False
-
-        # Captions are best-effort and fetched in their own passes: a YouTube
-        # rate-limit on subtitles must not fail the audio we already have.
-        # Manual and ASR captions land in separate files
-        # (media_<hash>.<lang>.vtt vs media_<hash>.auto.<lang>.vtt) so the reader
-        # can prefer manual and label auto-generated captions honestly. Exact
-        # language codes only -- "en.*" would also pull auto-translations. No
-        # --convert-subs: ffmpeg is not in the image and YouTube serves vtt.
-        auto_tmpl = f"subtitle:{output_path.with_suffix('')}.auto.%(ext)s"
-        self._run([
-            *self._common_args, "--skip-download", "--no-playlist", "--write-subs",
-            "--sub-langs", self._SUB_LANGS, "--sub-format", "vtt/best",
-            "-o", audio_tmpl, source_url,
-        ], 60)
-        self._run([
-            *self._common_args, "--skip-download", "--no-playlist", "--write-auto-subs",
-            "--sub-langs", self._SUB_LANGS, "--sub-format", "vtt/best",
-            "-o", auto_tmpl, source_url,
-        ], 60)
         return True
 
     @classmethod

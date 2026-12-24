@@ -62,7 +62,7 @@ def test_search_skips_invalid_json_and_empty_items(settings, monkeypatch):
     assert result[0]["media_id"].startswith("media_")
 
 
-def test_download_fetches_audio_first_then_captions_in_separate_passes(settings, monkeypatch):
+def test_download_fetches_audio_only(settings, monkeypatch):
     from providers.youtube import YouTubeProvider
 
     provider = YouTubeProvider(settings)
@@ -77,26 +77,11 @@ def test_download_fetches_audio_first_then_captions_in_separate_passes(settings,
     ok = provider.download("https://youtu.be/x", Path("/tmp/media_x.m4a"))
 
     assert ok is True
-    assert len(calls) == 3
-    audio, manual, auto = calls
-
-    # Audio pass carries no subtitle flags: a captions rate-limit can't fail it.
+    assert len(calls) == 1
+    audio = calls[0]
     assert "--write-subs" not in audio and "--write-auto-subs" not in audio
     assert "-f" in audio and audio[audio.index("-f") + 1] == "bestaudio/best"
-
-    assert "--write-subs" in manual and "--write-auto-subs" not in manual
-    assert "--write-auto-subs" in auto and "--write-subs" not in auto
-
-    for pass_args in (manual, auto):
-        assert pass_args[pass_args.index("--sub-langs") + 1] == "en,en-orig,ru,ru-orig"
-        assert "--skip-download" in pass_args
-        assert "--convert-subs" not in pass_args  # no ffmpeg in the image
-
-    # ASR captions are written to a distinct .auto.<lang>.vtt file.
-    auto_out = auto[auto.index("-o") + 1]
-    assert auto_out.startswith("subtitle:") and auto_out.endswith("media_x.auto.%(ext)s")
-    manual_out = manual[manual.index("-o") + 1]
-    assert not manual_out.startswith("subtitle:") and manual_out.endswith("media_x.%(ext)s")
+    assert "-o" in audio and audio[audio.index("-o") + 1].endswith("media_x.%(ext)s")
 
 
 def test_download_returns_false_when_audio_pass_fails(settings, monkeypatch):
@@ -112,7 +97,7 @@ def test_download_returns_false_when_audio_pass_fails(settings, monkeypatch):
     monkeypatch.setattr(provider, "_run", fake_run)
 
     assert provider.download("https://youtu.be/x", Path("/tmp/media_x.m4a")) is False
-    assert len(calls) == 1  # no caption passes attempted
+    assert len(calls) == 1
 
 
 def test_parse_vtt_removes_tags_and_decodes_entities(settings):
