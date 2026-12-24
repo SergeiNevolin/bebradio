@@ -54,11 +54,14 @@ export default function CreateRoomModal({ onClose }: { onClose: () => void }) {
           <input
             id="create-room-password"
             type="password"
+            name="room_password"
             placeholder="Leave empty for an open room"
             value={roomPassword}
             onChange={(e) => setRoomPassword(e.target.value)}
             onKeyDown={(e) => e.key === 'Enter' && handleCreate()}
-            autoComplete="off"
+            // Password managers ignore autocomplete="off"; mark this as a new
+            // password so saved account credentials are not inserted here.
+            autoComplete="new-password"
             autoCorrect="off"
             autoCapitalize="none"
             style={{ width: '100%', marginTop: 6 }}

@@ -40,7 +40,7 @@ export default function RoomPasswordModal({ code, onClose }: { code: string; onC
             type="password"
             autoFocus
             placeholder="Room password"
-            autoComplete="off"
+            autoComplete="new-password"
             autoCorrect="off"
             autoCapitalize="none"
             value={promptPassword}

@@ -77,6 +77,16 @@ describe('Rooms page', () => {
     expect(screen.getByPlaceholderText('Leave empty for an open room')).toBeInTheDocument()
   })
 
+  it('keeps saved account credentials out of the create-room form', async () => {
+    render(<MemoryRouter><Rooms /></MemoryRouter>)
+    fireEvent.click(screen.getByText('Create Room'))
+
+    expect(await screen.findByPlaceholderText('Room name')).toHaveAttribute('autocomplete', 'off')
+    const passwordInput = screen.getByPlaceholderText('Leave empty for an open room')
+    expect(passwordInput).toHaveAttribute('autocomplete', 'new-password')
+    expect(passwordInput).toHaveAttribute('name', 'room_password')
+  })
+
   it('sends the password when creating a room and stores the access token', async () => {
     mockFetch((url, init) => {
       if (url === '/api/rooms' && init?.method === 'POST') {

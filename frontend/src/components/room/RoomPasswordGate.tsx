@@ -28,7 +28,7 @@ export default function RoomPasswordGate({
           type="password"
           autoFocus
           placeholder="Room password"
-          autoComplete="off"
+          autoComplete="new-password"
           autoCorrect="off"
           autoCapitalize="none"
           value={passwordInput}
