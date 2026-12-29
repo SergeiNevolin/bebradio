@@ -196,12 +196,6 @@ export default function Room() {
         />
       )}
 
-      {canAddTrack && (
-        <div className={styles.roomSearch}>
-          <AddTrack onAdd={handleAddTrack} onAddById={handleAddMashup} collapsibleOnMobile />
-        </div>
-      )}
-
       <div className={styles.roomContent}>
         <div className={styles.roomMain}>
           <div className={styles.playerWrap}>
@@ -221,6 +215,11 @@ export default function Room() {
               canVote
             />
           </div>
+          {canAddTrack && (
+            <div className={styles.roomSearch}>
+              <AddTrack onAdd={handleAddTrack} onAddById={handleAddMashup} collapsibleOnMobile />
+            </div>
+          )}
           <div className={styles.queueArea}>
             <Queue
               queue={room?.queue ?? []}

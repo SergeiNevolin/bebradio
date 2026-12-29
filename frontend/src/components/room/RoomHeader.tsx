@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom'
 import type { RoomState } from '../../types'
-import { CheckIcon, LockIcon, RadioIcon } from '../player/icons'
+import { CheckIcon, LockIcon } from '../player/icons'
 import styles from '../../pages/Room.module.css'
 
 interface RoomHeaderProps {
@@ -58,53 +58,39 @@ export default function RoomHeader({
   return (
     <header className={styles.roomHeader}>
       <div className={styles.roomHeaderLeft}>
-        {backTo && (
-          <Link to={backTo} className={styles.roomBack} aria-label={backLabel} title={backLabel}>
-            <BackIcon />
-          </Link>
-        )}
         <div className={styles.roomTitleGroup}>
           <h1 className={styles.roomTitle}>
             {room?.has_password && <span title="Password protected"><LockIcon size={18} /></span>}
             {room?.name || 'Room'}
           </h1>
-          <div className={styles.roomMeta}>
-            <span className={styles.roomStatus}>
-              <span className={styles.statusDot} />
-              {room?.user_count || 0} listening
-            </span>
-            {room?.auto_radio && (
-              <>
-                <span className={styles.roomDivider}>·</span>
-                {room?.radio_searching ? (
-                  <span className="radio-badge is-searching" title="Auto-radio is finding related tracks">
-                    <span className="radio-spinner" aria-hidden="true" />
-                    Finding tracks…
-                  </span>
-                ) : (
-                  <span className="radio-badge" title="Auto-radio keeps the queue full"><RadioIcon size={14} /> Radio</span>
-                )}
-              </>
-            )}
-            <span className={styles.roomDivider}>·</span>
-            <button
-              type="button"
-              className={styles.roomCodeBtn}
-              onClick={onCopyCode}
-              title={copied ? 'Copied!' : 'Click to copy room code'}
-            >
-              {copied ? <><CheckIcon size={12} /> Copied</> : roomId}
-            </button>
-          </div>
         </div>
+        <span className={styles.roomDivider}>/</span>
+        <button
+          type="button"
+          className={styles.roomCodeBtn}
+          onClick={onCopyCode}
+          title={copied ? 'Copied!' : 'Click to copy room code'}
+        >
+          {copied ? <><CheckIcon size={12} /> Copied</> : roomId}
+        </button>
+        <span className={styles.roomDivider}>/</span>
+        <span className={styles.roomStatus}>
+          <span className={styles.statusDot} />
+          {room?.user_count || 0} listening
+        </span>
       </div>
       <div className={styles.roomHeaderRight}>
-        <button type="button" className="btn btn-ghost btn-sm" onClick={onShare} title="Share room" aria-label="Share">
+        {backTo && (
+          <Link to={backTo} className={styles.roomBack} aria-label={backLabel} title={backLabel}>
+            <BackIcon />
+          </Link>
+        )}
+        <button type="button" className={styles.roomHeaderAction} onClick={onShare} title="Share room" aria-label="Share">
           <span className={styles.roomActionIcon} aria-hidden="true"><ShareIcon /></span>
-          <span className={styles.roomActionLabel}>Share</span>
+          <span className={styles.roomActionLabel}>Поделиться</span>
         </button>
         {isOwner && (
-          <button type="button" className="btn btn-ghost btn-sm" onClick={onOpenSettings} title="Room settings" aria-label="Settings">
+          <button type="button" className={styles.roomHeaderAction} onClick={onOpenSettings} title="Room settings" aria-label="Settings">
             <span className={styles.roomActionIcon} aria-hidden="true"><SettingsIcon /></span>
             <span className={styles.roomActionLabel}>Settings</span>
           </button>

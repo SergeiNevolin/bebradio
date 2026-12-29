@@ -1,12 +1,12 @@
 .player {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  padding: 20px 24px;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  padding: 0;
   position: relative;
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 20px;
   width: 0;
   min-width: 100%;
   overflow: hidden;
@@ -30,7 +30,7 @@
   align-items: center;
   justify-content: center;
   gap: 12px;
-  border-radius: 12px;
+  border-radius: 4px;
   overflow: hidden;
   color: var(--text);
   font-size: 16px;
@@ -69,39 +69,42 @@
 
 .playerHead {
   display: flex;
-  gap: 20px;
-  align-items: center;
+  gap: 28px;
+  align-items: flex-start;
 }
 
 .playerThumb {
-  width: 104px;
-  height: 104px;
-  border-radius: 12px;
-  background: var(--border);
+  width: 128px;
+  height: 128px;
+  border-radius: 4px;
+  background: var(--surface);
   object-fit: cover;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.2);
   flex-shrink: 0;
+  border: 1px solid var(--border);
 }
 
 .playerInfo {
   flex: 1;
   min-width: 0;
   overflow: hidden;
+  padding-top: 4px;
 }
 
 .title {
   font-weight: 700;
-  font-size: 19px;
+  font-size: 34px;
+  line-height: 1.05;
+  letter-spacing: -0.03em;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  margin-bottom: 4px;
+  margin-bottom: 8px;
 }
 
 .artist {
   color: var(--text-muted);
-  font-size: 14px;
-  margin-bottom: 6px;
+  font-size: 15px;
+  margin-bottom: 16px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -118,7 +121,7 @@
 .playerControls {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 16px;
 }
 
 .playerControlsGap {
@@ -129,10 +132,10 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 6px 12px;
+  padding: 8px 10px;
   border: 1px solid var(--border);
-  border-radius: 999px;
-  background: var(--surface);
+  border-radius: 6px;
+  background: transparent;
   color: var(--text-muted);
   font-size: 13px;
   font-weight: 600;
@@ -179,19 +182,17 @@
 
 @media (max-width: 768px) {
   .player {
-    padding: 14px;
-    gap: 12px;
-    border-radius: 14px;
+    gap: 16px;
   }
 
   .playerHead {
-    gap: 12px;
+    gap: 16px;
   }
 
   .playerThumb {
-    width: 72px;
-    height: 72px;
-    border-radius: 10px;
+    width: 96px;
+    height: 96px;
+    border-radius: 4px;
   }
 
   .title {
@@ -199,14 +200,14 @@
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 2;
     overflow: hidden;
-    font-size: 17px;
+    font-size: 26px;
     line-height: 1.25;
     overflow-wrap: anywhere;
     white-space: normal;
   }
 
   .artist {
-    font-size: 13px;
+    font-size: 14px;
     margin-bottom: 4px;
     white-space: nowrap;
     overflow: hidden;
