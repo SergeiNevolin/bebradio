@@ -10,7 +10,7 @@ import RoomPlayer from '../components/player/RoomPlayer'
 import Queue from '../components/room/Queue'
 import AddTrack from '../components/room/AddTrack'
 import Chat from '../components/room/Chat'
-import { ReactionBar, ReactionsOverlay } from '../components/room/Reactions'
+import { ReactionsOverlay } from '../components/room/Reactions'
 import ProfileModal from '../components/ProfileModal'
 import RoomHeader from '../components/room/RoomHeader'
 import RoomPasswordGate from '../components/room/RoomPasswordGate'
@@ -196,12 +196,6 @@ export default function Room() {
         />
       )}
 
-      {canAddTrack && (
-        <div className={styles.roomSearch}>
-          <AddTrack onAdd={handleAddTrack} onAddById={handleAddMashup} collapsibleOnMobile />
-        </div>
-      )}
-
       <div className={styles.roomContent}>
         <div className={styles.roomMain}>
           <div className={styles.playerWrap}>
@@ -221,6 +215,11 @@ export default function Room() {
               canVote
             />
           </div>
+          {canAddTrack && (
+            <div className={styles.roomSearch}>
+              <AddTrack onAdd={handleAddTrack} onAddById={handleAddMashup} collapsibleOnMobile />
+            </div>
+          )}
           <div className={styles.queueArea}>
             <Queue
               queue={room?.queue ?? []}
@@ -237,8 +236,8 @@ export default function Room() {
             onSend={handleSendChat}
             currentUserId={user?.id || ''}
             onSelectUser={setProfileUserId}
+            onReact={handleReact}
           />
-          <ReactionBar onReact={handleReact} />
         </div>
       </div>
 

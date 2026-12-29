@@ -87,155 +87,19 @@ describe('RoomPlayer', () => {
     expect(screen.queryByTitle('Mute')).not.toBeInTheDocument()
   })
 
-  it('renders vote buttons when track is present', () => {
+  it('renders only skip controls when track is present', () => {
     render(<RoomPlayer track={mockTrack} isPlaying={false} position={0} onPlayback={vi.fn()} {...defaultPlayerProps} />)
-    expect(screen.getByRole('button', { name: 'Like this track' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Dislike this track' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Like this track' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Dislike this track' })).not.toBeInTheDocument()
     expect(screen.getByText(/Skip/)).toBeInTheDocument()
   })
 
-  it('does not render vote buttons when no track', () => {
+  it('does not render controls when no track', () => {
     render(<RoomPlayer track={null} isPlaying={false} position={0} onPlayback={vi.fn()} {...defaultPlayerProps} />)
     expect(screen.queryByRole('button', { name: 'Like this track' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Dislike this track' })).not.toBeInTheDocument()
   })
 })
-
-describe('Player vote buttons', () => {
-  it('sends vote=1 when clicking like with no user vote', () => {
-    const onVote = vi.fn()
-    render(<RoomPlayer track={mockTrack} isPlaying={false} position={0} onPlayback={vi.fn()} {...defaultPlayerProps} onVote={onVote} />)
-    fireEvent.click(screen.getByRole('button', { name: 'Like this track' }))
-    expect(onVote).toHaveBeenCalledWith('abc123', 1)
-  })
-
-  it('sends vote=0 when clicking like if already liked (userVote=1)', () => {
-    const onVote = vi.fn()
-    render(<RoomPlayer track={mockTrack} isPlaying={false} position={0} onPlayback={vi.fn()} {...defaultPlayerProps} userVote={1} onVote={onVote} />)
-    fireEvent.click(screen.getByRole('button', { name: 'Like this track' }))
-    expect(onVote).toHaveBeenCalledWith('abc123', 0)
-  })
-
-  it('sends vote=-1 when clicking dislike with no user vote', () => {
-    const onVote = vi.fn()
-    render(<RoomPlayer track={mockTrack} isPlaying={false} position={0} onPlayback={vi.fn()} {...defaultPlayerProps} onVote={onVote} />)
-    fireEvent.click(screen.getByRole('button', { name: 'Dislike this track' }))
-    expect(onVote).toHaveBeenCalledWith('abc123', -1)
-  })
-
-  it('sends vote=0 when clicking dislike if already disliked (userVote=-1)', () => {
-    const onVote = vi.fn()
-    render(<RoomPlayer track={mockTrack} isPlaying={false} position={0} onPlayback={vi.fn()} {...defaultPlayerProps} userVote={-1} onVote={onVote} />)
-    fireEvent.click(screen.getByRole('button', { name: 'Dislike this track' }))
-    expect(onVote).toHaveBeenCalledWith('abc123', 0)
-  })
-
-  it('sends vote=1 when switching from dislike to like', () => {
-    const onVote = vi.fn()
-    render(<RoomPlayer track={mockTrack} isPlaying={false} position={0} onPlayback={vi.fn()} {...defaultPlayerProps} userVote={-1} onVote={onVote} />)
-    fireEvent.click(screen.getByRole('button', { name: 'Like this track' }))
-    expect(onVote).toHaveBeenCalledWith('abc123', 1)
-  })
-
-  it('sends vote=-1 when switching from like to dislike', () => {
-    const onVote = vi.fn()
-    render(<RoomPlayer track={mockTrack} isPlaying={false} position={0} onPlayback={vi.fn()} {...defaultPlayerProps} userVote={1} onVote={onVote} />)
-    fireEvent.click(screen.getByRole('button', { name: 'Dislike this track' }))
-    expect(onVote).toHaveBeenCalledWith('abc123', -1)
-  })
-
-  it('highlights like button when userVote=1', () => {
-    render(<RoomPlayer track={mockTrack} isPlaying={false} position={0} onPlayback={vi.fn()} {...defaultPlayerProps} userVote={1} />)
-    expect(screen.getByRole('button', { name: 'Like this track' })).toHaveClass('vote-btn-active')
-  })
-
-  it('highlights dislike button when userVote=-1', () => {
-    render(<RoomPlayer track={mockTrack} isPlaying={false} position={0} onPlayback={vi.fn()} {...defaultPlayerProps} userVote={-1} />)
-    expect(screen.getByRole('button', { name: 'Dislike this track' })).toHaveClass('vote-btn-active-down')
-  })
-
-  it('sends vote even when others already voted', () => {
-    const onVote = vi.fn()
-    render(<RoomPlayer track={mockTrack} isPlaying={false} position={0} onPlayback={vi.fn()} {...defaultPlayerProps} likes={5} dislikes={3} userVote={0} onVote={onVote} />)
-    fireEvent.click(screen.getByRole('button', { name: 'Like this track' }))
-    expect(onVote).toHaveBeenCalledWith('abc123', 1)
-  })
-})
-
-describe('Player vote scale', () => {
-  it('renders vote scale bar', () => {
-    const { container } = render(<RoomPlayer track={mockTrack} isPlaying={false} position={0} onPlayback={vi.fn()} {...defaultPlayerProps} />)
-    expect(container.querySelector('.vote-scale')).toBeInTheDocument()
-    expect(container.querySelector('.vote-bar')).toBeInTheDocument()
-  })
-
-  it('shows empty bar when no votes', () => {
-    const { container } = render(<RoomPlayer track={mockTrack} isPlaying={false} position={0} onPlayback={vi.fn()} {...defaultPlayerProps} />)
-    expect(container.querySelector('.vote-bar-like')).not.toBeInTheDocument()
-    expect(container.querySelector('.vote-bar-dislike')).not.toBeInTheDocument()
-  })
-
-  it('shows full green bar when all likes', () => {
-    const { container } = render(<RoomPlayer track={mockTrack} isPlaying={false} position={0} onPlayback={vi.fn()} {...defaultPlayerProps} likes={10} dislikes={0} />)
-    const like = container.querySelector('.vote-bar-like') as HTMLElement
-    expect(like.style.width).toBe('100%')
-    expect(container.querySelector('.vote-bar-dislike')).not.toBeInTheDocument()
-  })
-
-  it('shows full red bar when all dislikes', () => {
-    const { container } = render(<RoomPlayer track={mockTrack} isPlaying={false} position={0} onPlayback={vi.fn()} {...defaultPlayerProps} likes={0} dislikes={10} />)
-    const dislike = container.querySelector('.vote-bar-dislike') as HTMLElement
-    expect(dislike.style.width).toBe('100%')
-    expect(container.querySelector('.vote-bar-like')).not.toBeInTheDocument()
-  })
-
-  it('shows 75% green and 25% red with 3 likes 1 dislike', () => {
-    const { container } = render(<RoomPlayer track={mockTrack} isPlaying={false} position={0} onPlayback={vi.fn()} {...defaultPlayerProps} likes={3} dislikes={1} />)
-    const like = container.querySelector('.vote-bar-like') as HTMLElement
-    const dislike = container.querySelector('.vote-bar-dislike') as HTMLElement
-    expect(like.style.width).toBe('75%')
-    expect(dislike.style.width).toBe('25%')
-  })
-
-  it('shows 25% green and 75% red with 1 like 3 dislikes', () => {
-    const { container } = render(<RoomPlayer track={mockTrack} isPlaying={false} position={0} onPlayback={vi.fn()} {...defaultPlayerProps} likes={1} dislikes={3} />)
-    const like = container.querySelector('.vote-bar-like') as HTMLElement
-    const dislike = container.querySelector('.vote-bar-dislike') as HTMLElement
-    expect(like.style.width).toBe('25%')
-    expect(dislike.style.width).toBe('75%')
-  })
-
-  it('shows 50/50 with equal votes', () => {
-    const { container } = render(<RoomPlayer track={mockTrack} isPlaying={false} position={0} onPlayback={vi.fn()} {...defaultPlayerProps} likes={5} dislikes={5} />)
-    const like = container.querySelector('.vote-bar-like') as HTMLElement
-    const dislike = container.querySelector('.vote-bar-dislike') as HTMLElement
-    expect(like.style.width).toBe('50%')
-    expect(dislike.style.width).toBe('50%')
-  })
-
-  it('scale sits between the like and dislike buttons', () => {
-    const { container } = render(<RoomPlayer track={mockTrack} isPlaying={false} position={0} onPlayback={vi.fn()} {...defaultPlayerProps} />)
-    const buttons = container.querySelector('.vote-buttons')
-    const children = Array.from(buttons!.children)
-    const likeBtn = screen.getByRole('button', { name: 'Like this track' })
-    const dislikeBtn = screen.getByRole('button', { name: 'Dislike this track' })
-    const scale = container.querySelector('.vote-scale')
-    expect(children.indexOf(likeBtn)).toBeLessThan(children.indexOf(scale!))
-    expect(children.indexOf(scale!)).toBeLessThan(children.indexOf(dislikeBtn))
-  })
-
-  it('resets to empty when track changes and new track has no votes', () => {
-    const { container, rerender } = render(
-      <RoomPlayer track={mockTrack} isPlaying={false} position={0} onPlayback={vi.fn()} {...defaultPlayerProps} likes={5} dislikes={3} />
-    )
-    expect(container.querySelector('.vote-bar-like')).toBeInTheDocument()
-
-    const newTrack: Track = { ...mockTrack, id: 'new1', title: 'New Song' }
-    rerender(
-      <RoomPlayer track={newTrack} isPlaying={false} position={0} onPlayback={vi.fn()} {...defaultPlayerProps} likes={0} dislikes={0} />
-    )
-    expect(container.querySelector('.vote-bar-like')).not.toBeInTheDocument()
-    expect(container.querySelector('.vote-bar-dislike')).not.toBeInTheDocument()
-  })
 
   it('does not show the tap-to-play prompt when autoplay is allowed', () => {
     render(<RoomPlayer track={mockTrack} isPlaying={true} position={0} onPlayback={vi.fn()} {...defaultPlayerProps} />)
@@ -290,8 +154,6 @@ describe('Player vote scale', () => {
     expect(loadSpy).toHaveBeenCalled()
     expect(audio.getAttribute('src')).toBeNull()
   })
-})
-
 function mockAudioPlaying() {
   const originalCreateElement = document.createElement.bind(document)
   document.createElement = ((tag: string) => {

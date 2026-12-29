@@ -5,7 +5,7 @@ import SeekBar from './SeekBar'
 import VolumeControl from './VolumeControl'
 import { useSyncedPlayer } from '../../hooks/useSyncedPlayer'
 import { useVolume } from '../../hooks/useVolume'
-import { PlayIcon, SkipIcon, ThumbDownIcon, ThumbUpIcon } from './icons'
+import { PlayIcon, SkipIcon } from './icons'
 import styles from './RoomPlayer.module.css'
 
 interface RoomPlayerProps {
@@ -31,10 +31,6 @@ function RoomPlayer({
   isPlaying,
   position,
   onPlayback,
-  likes,
-  dislikes,
-  userVote,
-  onVote,
   onSkipVote,
   skipVoters,
   currentUserId,
@@ -84,7 +80,6 @@ function RoomPlayer({
 
   const hasVoted = !!track && skipVoters.includes(currentUserId)
   const skipCount = skipVoters.length
-  const voteTotal = likes + dislikes
   const isLoading = !!track && !track.url
 
   return (
@@ -114,18 +109,24 @@ function RoomPlayer({
               id={track.id}
               title={track.title}
               thumbnail={track.thumbnail}
-              size={104}
+              size={96}
               radius={12}
               className={styles.playerThumb}
             />
             <div className={styles.playerInfo}>
+              <div className={styles.trackKicker}>
+                <span className={styles.liveDot} />
+                Сейчас играет
+              </div>
               <div className={styles.title}>{track.title}</div>
               <div className={styles.artist}>{track.artist || 'Unknown artist'}</div>
               <div className={styles.addedBy}>Added by {track.added_by}</div>
             </div>
           </div>
 
-          <SeekBar position={localPos} duration={duration} />
+          <div className={styles.seekWrap}>
+            <SeekBar position={localPos} duration={duration} />
+          </div>
 
           <div className={styles.playerControls}>
             <VolumeControl
@@ -157,39 +158,6 @@ function RoomPlayer({
             )}
           </div>
 
-          {canVote && (
-            <div className="vote-buttons">
-              <button
-                type="button"
-                className={`vote-btn ${userVote === 1 ? 'vote-btn-active' : ''}`}
-                onClick={() => onVote(track.id, userVote === 1 ? 0 : 1)}
-                aria-label="Like this track"
-              >
-                <ThumbUpIcon size={14} /> {likes}
-              </button>
-              <div className="vote-scale">
-                <div className="vote-bar">
-                  {likes > 0 && (
-                    <div className="vote-bar-like" style={{ width: `${(likes / voteTotal) * 100}%` }} />
-                  )}
-                  {dislikes > 0 && (
-                    <div
-                      className="vote-bar-dislike"
-                      style={{ width: `${(dislikes / voteTotal) * 100}%` }}
-                    />
-                  )}
-                </div>
-              </div>
-              <button
-                type="button"
-                className={`vote-btn ${userVote === -1 ? 'vote-btn-active-down' : ''}`}
-                onClick={() => onVote(track.id, userVote === -1 ? 0 : -1)}
-                aria-label="Dislike this track"
-              >
-                <ThumbDownIcon size={14} /> {dislikes}
-              </button>
-            </div>
-          )}
         </>
       )}
     </div>

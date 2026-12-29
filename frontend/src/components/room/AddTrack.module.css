@@ -1,17 +1,17 @@
 .addTrack {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  padding: 20px;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  padding: 0;
   margin-bottom: 8px;
 }
 
+.panel {
+  position: relative;
+}
+
 .addTrackHead {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 12px;
+  display: none;
 }
 
 .addTrack h3 {
@@ -41,7 +41,9 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  margin-bottom: 12px;
+  margin: 0 0 12px;
+  position: static;
+  transform: none;
 }
 
 .filterLabel {
@@ -51,12 +53,12 @@
 }
 
 .filterChip {
-  border: 1px solid var(--border);
   background: transparent;
   color: var(--text-muted);
-  border-radius: 999px;
-  padding: 6px 14px;
-  font-size: 13px;
+  border: 0;
+  border-radius: 6px;
+  padding: 6px 12px;
+  font-size: 11px;
   cursor: pointer;
   transition: background 0.15s, color 0.15s, border-color 0.15s;
 }
@@ -67,9 +69,8 @@
 }
 
 .filterChipActive {
-  background: var(--surface-hover);
-  color: var(--text);
-  border-color: var(--primary);
+  background: var(--text);
+  color: var(--bg);
 }
 
 .resultBadge {
@@ -101,10 +102,57 @@
 .searchWrapper {
   flex: 1;
   position: relative;
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  padding: 10px 10px 10px 14px;
 }
 
 .searchWrapper input {
   width: 100%;
+  min-width: 0;
+  padding: 6px 10px;
+  background: transparent;
+  border: 0;
+  font-size: 14px;
+  border-radius: 0;
+  outline: 0;
+}
+
+.searchWrapper:focus-within {
+  background: var(--bg);
+  border-color: #c9c9c9;
+}
+
+.searchSubmit {
+  width: 22px;
+  height: 22px;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 18px;
+  line-height: 1;
+}
+
+.searchSubmit:hover {
+  background: var(--surface-hover);
+  color: var(--text);
+}
+
+.searchSpinner {
+  right: 12px;
+}
+
+.searchClear {
+  right: 8px;
 }
 
 .searchWrapper .inputDisabled {
@@ -256,12 +304,13 @@
  */
 @media (max-width: 768px) {
   .addTrack {
-    padding: 14px;
-    border-radius: 14px;
+    padding: 0;
+    border-radius: 0;
     margin-bottom: 0;
   }
 
   .addTrackHead {
+    display: flex;
     margin-bottom: 10px;
   }
 
@@ -295,6 +344,14 @@
 
   .filterChips::-webkit-scrollbar {
     display: none;
+  }
+
+  .searchWrapper input {
+    padding-right: 8px;
+  }
+
+  .searchWrapper {
+    flex-wrap: wrap;
   }
 
   .filterLabel {
