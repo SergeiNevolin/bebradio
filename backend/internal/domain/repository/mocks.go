@@ -134,17 +134,20 @@ func (m *MockRoomRepo) Delete(id string) error {
 	return nil
 }
 
-func (m *MockRoomRepo) ListPublic() ([]map[string]any, error) {
+func (m *MockRoomRepo) ListPublic(includePrivate ...bool) ([]map[string]any, error) {
 	var result []map[string]any
 	for _, r := range m.Rooms {
-		if !r.IsPrivate {
-			result = append(result, map[string]any{
-				"id":           r.ID,
-				"name":         r.Name,
-				"auto_radio":   r.AutoRadio,
-				"has_password": r.PasswordHash != nil,
-			})
+		if len(includePrivate) == 0 || !includePrivate[0] {
+			if r.IsPrivate {
+				continue
+			}
 		}
+		result = append(result, map[string]any{
+			"id":           r.ID,
+			"name":         r.Name,
+			"auto_radio":   r.AutoRadio,
+			"has_password": r.PasswordHash != nil,
+		})
 	}
 	return result, nil
 }

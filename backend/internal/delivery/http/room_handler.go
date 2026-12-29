@@ -61,7 +61,12 @@ func (s *Server) handleListRooms(w http.ResponseWriter, r *http.Request) {
 	if offset < 0 {
 		offset = 0
 	}
-	rooms, err := s.room.ListPublicRooms(ctx, limit, offset)
+	includePrivate := false
+	userID := s.getUserOptional(r)
+	if userID != "" {
+		includePrivate, _ = s.isAdmin(userID)
+	}
+	rooms, err := s.room.ListRooms(ctx, limit, offset, includePrivate)
 	if err != nil {
 		s.log.Error("list rooms failed", "error", err)
 		s.writeError(w, 500, "Failed to list rooms")

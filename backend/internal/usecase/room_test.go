@@ -464,6 +464,30 @@ func TestListPublicRoomsExcludesPrivate(t *testing.T) {
 	}
 }
 
+func TestListRoomsIncludesPrivateWhenRequested(t *testing.T) {
+	mr := miniredis.RunT(t)
+	rdb := redis.NewClient(&redis.Options{Addr: mr.Addr()})
+	ctx := context.Background()
+
+	roomRepo := repository.NewMockRoomRepo()
+	userRepo := repository.NewMockUserRepo()
+	mediaClient := repository.NewMockMediaClient()
+	auth := repository.NewMockAuthBridge()
+	uc := NewRoomUsecase(roomRepo, userRepo, mediaClient, auth, testLog2, rdb)
+
+	rm, _, _ := uc.CreateRoom(ctx, "Private Room", "owner1", "")
+	rm.IsPrivate = true
+	roomRepo.Save(rm)
+
+	rooms, err := uc.ListRooms(ctx, 50, 0, true)
+	if err != nil {
+		t.Fatalf("ListRooms failed: %v", err)
+	}
+	if len(rooms) != 1 {
+		t.Fatalf("expected 1 room, got %d", len(rooms))
+	}
+}
+
 func TestListPublicRoomsLimitOffsetAndCounts(t *testing.T) {
 	mr := miniredis.RunT(t)
 	rdb := redis.NewClient(&redis.Options{Addr: mr.Addr()})

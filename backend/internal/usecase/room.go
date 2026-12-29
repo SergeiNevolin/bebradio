@@ -97,7 +97,11 @@ func (uc *RoomUsecase) CreateRoom(ctx context.Context, name, ownerID, password s
 }
 
 func (uc *RoomUsecase) ListPublicRooms(ctx context.Context, limit, offset int) ([]map[string]any, error) {
-	dbRooms, err := uc.roomRepo.ListPublic()
+	return uc.ListRooms(ctx, limit, offset, false)
+}
+
+func (uc *RoomUsecase) ListRooms(ctx context.Context, limit, offset int, includePrivate bool) ([]map[string]any, error) {
+	dbRooms, err := uc.roomRepo.ListPublic(includePrivate)
 	if err != nil {
 		return nil, err
 	}

@@ -94,11 +94,14 @@ func (r *RoomRepo) Delete(id string) error {
 	return tx.Commit(ctx)
 }
 
-func (r *RoomRepo) ListPublic() ([]map[string]any, error) {
-	rows, err := r.pool.Query(context.Background(),
-		`SELECT id, name, auto_radio, password_hash IS NOT NULL AS has_password
-		 FROM rooms WHERE is_private = false ORDER BY created_at DESC`,
-	)
+func (r *RoomRepo) ListPublic(includePrivate ...bool) ([]map[string]any, error) {
+	query := `SELECT id, name, auto_radio, password_hash IS NOT NULL AS has_password
+		FROM rooms WHERE is_private = false ORDER BY created_at DESC`
+	if len(includePrivate) > 0 && includePrivate[0] {
+		query = `SELECT id, name, auto_radio, password_hash IS NOT NULL AS has_password
+			FROM rooms ORDER BY created_at DESC`
+	}
+	rows, err := r.pool.Query(context.Background(), query)
 	if err != nil {
 		return nil, err
 	}
