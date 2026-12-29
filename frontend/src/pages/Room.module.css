@@ -296,7 +296,7 @@
 
   .roomHeaderLeft {
     align-items: flex-start;
-    gap: 0;
+    gap: 8px;
   }
 
   .roomBack {
@@ -329,6 +329,13 @@
   .roomHeaderRight {
     gap: 0;
     margin-right: -8px;
+  }
+
+  .roomHeaderAction {
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    justify-content: center;
   }
 
   .roomHeaderRight :global(.btn) {
