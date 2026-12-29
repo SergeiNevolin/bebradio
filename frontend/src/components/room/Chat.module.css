@@ -16,6 +16,11 @@
   border-bottom: 1px solid var(--border);
 }
 
+.chatAvatarBtn,
+.chatRow > span {
+  display: none;
+}
+
 .chatMessages {
   flex: 1;
   overflow-y: auto;
@@ -41,7 +46,7 @@
 }
 
 .chatMessageOwn {
-  align-items: flex-end;
+  align-items: flex-start;
 }
 
 .chatRow {
@@ -52,7 +57,7 @@
 }
 
 .chatMessageOwn .chatRow {
-  flex-direction: row-reverse;
+  flex-direction: row;
 }
 
 .chatAvatarBtn {
@@ -73,7 +78,7 @@
 }
 
 .chatMessageOwn .chatBody {
-  align-items: flex-end;
+  align-items: flex-start;
 }
 
 .chatUsername {
@@ -92,7 +97,7 @@ button.chatUsername {
 }
 
 .chatMessageOwn .chatUsername {
-  color: var(--text-muted);
+  color: var(--primary);
 }
 
 .chatText {

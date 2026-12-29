@@ -1,5 +1,6 @@
 import { memo, useEffect } from 'react'
 import type { Track } from '../../types'
+import { formatTime } from '../../lib/format'
 import TrackArt from '../media/TrackArt'
 import SeekBar from './SeekBar'
 import VolumeControl from './VolumeControl'
@@ -110,15 +111,26 @@ function RoomPlayer({
       ) : (
         <>
           <div className={styles.playerHead}>
-            <TrackArt
-              id={track.id}
-              title={track.title}
-              thumbnail={track.thumbnail}
-              size={104}
-              radius={12}
-              className={styles.playerThumb}
-            />
+            <div className={styles.playerCover}>
+              <TrackArt
+                id={track.id}
+                title={track.title}
+                thumbnail={track.thumbnail}
+                size={128}
+                radius={4}
+                className={styles.playerThumb}
+              />
+              <div className={styles.playerCoverTop}>
+                <span>{track.source === 'upload' ? 'BEB' : track.source === 'soundcloud' ? 'SC' : track.source === 'youtube' ? 'YT' : 'RADIO'}</span>
+                <span>{formatTime(track.duration)}</span>
+              </div>
+              <div className={styles.playerCoverTitle}>{track.title}<br /><span>—</span><br />{track.artist || 'Unknown artist'}</div>
+            </div>
             <div className={styles.playerInfo}>
+              <div className={styles.trackKicker}>
+                <span className={styles.liveDot} />
+                Сейчас играет
+              </div>
               <div className={styles.title}>{track.title}</div>
               <div className={styles.artist}>{track.artist || 'Unknown artist'}</div>
               <div className={styles.addedBy}>Added by {track.added_by}</div>

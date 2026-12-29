@@ -60,11 +60,7 @@
 }
 
 .queueItemThumb {
-  width: 48px;
-  height: 48px;
-  border-radius: 4px;
-  background: var(--border);
-  object-fit: cover;
+  display: none;
 }
 
 .queueItemInfo {
@@ -202,6 +198,17 @@
   .queueItemNum {
     width: 20px;
     font-size: 12px;
+  }
+
+  .queueItemActive .queueItemNum::before {
+    content: '';
+    display: inline-block;
+    width: 5px;
+    height: 5px;
+    margin-right: 5px;
+    border-radius: 50%;
+    background: var(--primary);
+    vertical-align: 2px;
   }
 
   .queueItemInfo .title {
