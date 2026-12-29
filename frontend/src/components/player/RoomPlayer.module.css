@@ -76,72 +76,13 @@
   align-items: flex-start;
 }
 
-.playerCover {
-  position: relative;
-  width: 96px;
-  height: 96px;
-  flex-shrink: 0;
-  padding: 12px;
-  overflow: hidden;
-  border: 1px solid var(--border);
-  border-radius: 4px;
-  background: var(--surface);
-}
-
-.playerCover::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  pointer-events: none;
-  background-image: radial-gradient(#c9c9c9 0.6px, transparent 0.6px);
-  background-size: 9px 9px;
-  opacity: 0.55;
-}
-
 .playerThumb {
-  position: absolute;
-  inset: 0;
   width: 96px;
   height: 96px;
-  border-radius: 4px;
+  border-radius: 12px;
+  background: var(--surface);
   object-fit: cover;
-  opacity: 0.12;
-}
-
-.playerCoverTop,
-.playerCoverTitle {
-  position: relative;
-  z-index: 2;
-}
-
-.playerCoverTop {
-  display: flex;
-  justify-content: space-between;
-  color: var(--text-muted);
-  font-size: 10px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-
-.playerCoverTitle {
-  position: absolute;
-  left: 12px;
-  right: 12px;
-  bottom: 12px;
-  color: var(--text);
-  font-size: 15px;
-  font-weight: 700;
-  line-height: 1.1;
-  letter-spacing: -0.02em;
-  overflow: hidden;
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 4;
-}
-
-.playerThumb {
-  background: var(--surface);
+  flex-shrink: 0;
 }
 
 .playerInfo {
@@ -281,7 +222,7 @@
   .playerThumb {
     width: 96px;
     height: 96px;
-    border-radius: 4px;
+    border-radius: 12px;
   }
 
   .title {
