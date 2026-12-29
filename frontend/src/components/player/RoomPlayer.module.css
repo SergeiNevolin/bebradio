@@ -203,20 +203,13 @@
   align-items: center;
   gap: 16px;
   margin-top: 16px;
-  padding-right: 230px;
 }
 
 .seekWrap {
   margin-top: 16px;
 }
 
-.player :global(.vote-buttons) {
-  position: absolute;
-  right: 0;
-  bottom: 0;
-  width: 220px;
-  margin: 0;
-}
+
 
 .playerControlsGap {
   flex: 1;
@@ -279,14 +272,6 @@
     gap: 0;
   }
 
-  .player :global(.vote-buttons) {
-    width: 150px;
-  }
-
-  .player :global(.vote-scale) {
-    display: none;
-  }
-
   .playerHead {
     gap: 16px;
   }
@@ -323,7 +308,6 @@
   .playerControls {
     flex-wrap: nowrap;
     gap: 8px;
-    padding-right: 170px;
   }
 
   .playerControlsGap {
