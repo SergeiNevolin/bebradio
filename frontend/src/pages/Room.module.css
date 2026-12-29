@@ -147,7 +147,9 @@
 }
 
 .roomSearch {
-  margin: 0;
+  margin: 16px 0 -24px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
   min-width: 0;
 }
 
@@ -364,7 +366,8 @@
 
   .roomSearch {
     order: 2;
-    margin-bottom: 0;
+    margin: 16px 0 0;
+    padding-top: 16px;
   }
 
   .roomChat {
