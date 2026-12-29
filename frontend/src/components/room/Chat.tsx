@@ -2,6 +2,7 @@ import { useState, useRef, useEffect, memo } from 'react'
 import styles from './Chat.module.css'
 import Avatar from './Avatar'
 import { useUserAvatars } from '../../hooks/useUserAvatars'
+import { REACTIONS } from './Reactions'
 
 export interface ChatMessage {
   id: string
@@ -15,13 +16,15 @@ interface ChatProps {
   messages: ChatMessage[]
   onSend: (text: string) => void
   currentUserId?: string
+  onReact?: (emoji: string) => void
   // Opens the user's profile in a modal (provided by the room page). When
   // omitted, usernames render as plain text.
   onSelectUser?: (userId: string) => void
 }
 
-function Chat({ messages, onSend, currentUserId, onSelectUser }: ChatProps) {
+function Chat({ messages, onSend, currentUserId, onSelectUser, onReact }: ChatProps) {
   const [text, setText] = useState('')
+  const [showReactions, setShowReactions] = useState(false)
   const listRef = useRef<HTMLDivElement>(null)
   const prevLen = useRef(messages.length)
   const avatars = useUserAvatars(messages.map((m) => m.user_id))
@@ -104,6 +107,42 @@ function Chat({ messages, onSend, currentUserId, onSelectUser }: ChatProps) {
           onChange={(e) => setText(e.target.value)}
           maxLength={500}
         />
+        {onReact && (
+          <div className={styles.reactionPicker}>
+            <button
+              type="button"
+              className={styles.reactionToggle}
+              onClick={() => setShowReactions((visible) => !visible)}
+              aria-label="Choose reaction"
+              aria-expanded={showReactions}
+            >
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="9" />
+                <path d="M8 14.5c1 1.5 2.3 2.2 4 2.2s3-.7 4-2.2" />
+                <circle cx="9" cy="9.5" r="1" fill="currentColor" stroke="none" />
+                <circle cx="15" cy="9.5" r="1" fill="currentColor" stroke="none" />
+              </svg>
+            </button>
+            {showReactions && (
+              <div className={styles.reactionPopup}>
+                {REACTIONS.map((emoji) => (
+                  <button
+                    key={emoji}
+                    type="button"
+                    className={styles.reactionOption}
+                    onClick={() => {
+                      onReact(emoji)
+                      setShowReactions(false)
+                    }}
+                    aria-label={`React ${emoji}`}
+                  >
+                    {emoji}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
         <button type="submit" className="btn btn-sm" disabled={!text.trim()}>
           Send
         </button>

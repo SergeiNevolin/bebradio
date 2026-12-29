@@ -10,7 +10,7 @@ import RoomPlayer from '../components/player/RoomPlayer'
 import Queue from '../components/room/Queue'
 import AddTrack from '../components/room/AddTrack'
 import Chat from '../components/room/Chat'
-import { ReactionBar, ReactionsOverlay } from '../components/room/Reactions'
+import { ReactionsOverlay } from '../components/room/Reactions'
 import ProfileModal from '../components/ProfileModal'
 import RoomHeader from '../components/room/RoomHeader'
 import RoomPasswordGate from '../components/room/RoomPasswordGate'
@@ -236,8 +236,8 @@ export default function Room() {
             onSend={handleSendChat}
             currentUserId={user?.id || ''}
             onSelectUser={setProfileUserId}
+            onReact={handleReact}
           />
-          <ReactionBar onReact={handleReact} />
         </div>
       </div>
 
