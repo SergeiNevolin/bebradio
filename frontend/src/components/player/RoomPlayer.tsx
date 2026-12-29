@@ -137,7 +137,9 @@ function RoomPlayer({
             </div>
           </div>
 
-          <SeekBar position={localPos} duration={duration} />
+          <div className={styles.seekWrap}>
+            <SeekBar position={localPos} duration={duration} />
+          </div>
 
           <div className={styles.playerControls}>
             <VolumeControl
