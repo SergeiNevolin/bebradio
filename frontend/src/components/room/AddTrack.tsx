@@ -345,7 +345,7 @@ function AddTrack({ onAdd, onAddById, collapsibleOnMobile = false }: AddTrackPro
         </div>
         <form className={styles.addTrackForm} onSubmit={handleSubmit}>
           <div className={styles.searchWrapper} ref={dropdownRef}>
-            <button type="submit" className={styles.searchSubmit} aria-label="Add track" disabled={adding}>
+            <button type="submit" className={styles.searchSubmit} aria-label="Submit track" disabled={adding}>
               +
             </button>
             <input
