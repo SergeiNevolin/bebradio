@@ -199,6 +199,8 @@
 }
 
 .playerControls {
+  position: relative;
+  z-index: 7;
   display: flex;
   align-items: center;
   gap: 16px;
