@@ -556,3 +556,68 @@ func TestRoomAutoAdvanceIsDrivenByServerClockOnly(t *testing.T) {
 		t.Fatalf("expected advance on the server deadline, queue=%+v", q)
 	}
 }
+
+// Regression: existing streams had state hashes with radio_filling="0"
+// (written by the old SetPlayback). ClaimRadioFilling used HSetNX on that
+// field, which always failed, so the stream never refilled again and stopped
+// forever after its queue drained.
+func TestStreamRefillNotBlockedByLegacyRadioFillingField(t *testing.T) {
+	d := setupWorker(t)
+	st := saveStream(t, d, "LEGACYFILL", true)
+	tr := readyTrack("m1", "A", "X")
+	tr.MediaID = "sm1"
+	d.tracks.Create(tr)
+	if _, err := d.stream.GetOrLoadStream(d.ctx, st.ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := redisc.SetPlaybackField(d.ctx, d.rdb, st.Ref(), "radio_filling", "0"); err != nil {
+		t.Fatal(err)
+	}
+
+	d.w.tick(d.ctx)
+
+	waitFor(t, "refill despite legacy radio_filling=0 field", func() bool {
+		n, _ := redisc.GetQueueLen(d.ctx, d.rdb, st.Ref())
+		return n == 1
+	})
+	ps, _ := redisc.GetPlayback(d.ctx, d.rdb, st.Ref())
+	if !ps.IsPlaying {
+		t.Error("expected stream to start playing after the refill")
+	}
+}
+
+// A stream keeps cycling through the library: after the queue drains, the
+// exhausted radio_seen set is reset and the tracks play again (round 2, 3...).
+func TestStreamKeepsCyclingLibraryAfterQueueDrains(t *testing.T) {
+	d := setupWorker(t)
+	st := saveStream(t, d, "CYCLING", true)
+	tr1 := readyTrack("m1", "A", "X")
+	tr1.MediaID = "sm1"
+	tr2 := readyTrack("m2", "B", "Y")
+	tr2.MediaID = "sm2"
+	d.tracks.Create(tr1)
+	d.tracks.Create(tr2)
+	if _, err := d.stream.GetOrLoadStream(d.ctx, st.ID); err != nil {
+		t.Fatal(err)
+	}
+	redisc.SetQueue(d.ctx, d.rdb, st.Ref(), []*entity.Track{
+		{ID: "m1", Source: entity.TrackSourceUpload, Title: "A", Duration: 100, Status: entity.TrackStatusReady, MediaID: "sm1"},
+	})
+	old := time.Now().Add(-time.Hour)
+	redisc.SetPlayback(d.ctx, d.rdb, st.Ref(), &redisc.PlaybackState{CurrentIndex: 0, IsPlaying: true, LastSyncAt: old, CurrentStartedAt: old})
+
+	for round := 0; round < 6; round++ {
+		// The current track finishes on the server clock.
+		redisc.SetPlaybackField(d.ctx, d.rdb, st.Ref(), "last_sync_at", time.Now().Add(-time.Hour).Format(time.RFC3339Nano))
+		d.w.processStream(d.ctx, st.Ref())
+		waitFor(t, "stream keeps a non-empty queue after every round", func() bool {
+			ps, _ := redisc.GetPlayback(d.ctx, d.rdb, st.Ref())
+			n, _ := redisc.GetQueueLen(d.ctx, d.rdb, st.Ref())
+			return n > 0 && ps != nil && ps.IsPlaying && ps.RadioFilling == false
+		})
+		tr, _ := redisc.GetQueue(d.ctx, d.rdb, st.Ref())
+		if tr[0].ID != "m1" && tr[0].ID != "m2" {
+			t.Fatalf("round %d: unexpected current track %q", round, tr[0].ID)
+		}
+	}
+}

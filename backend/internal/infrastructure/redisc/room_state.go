@@ -305,8 +305,11 @@ func GetPlayback(ctx context.Context, rdb *redis.Client, session any) (*Playback
 	if v, ok := vals["radio_seed_url"]; ok {
 		ps.RadioSeedURL = v
 	}
-	if v, ok := vals["radio_filling"]; ok {
-		ps.RadioFilling = v == "1"
+	// The refill marker lives in its own key with a TTL. Legacy state hashes
+	// contained a radio_filling field ("0"/"1"); it is intentionally ignored
+	// so old sessions cannot permanently block a new claim.
+	if n, err := rdb.Exists(ctx, radioFillingLockKey(session)).Result(); err == nil && n > 0 {
+		ps.RadioFilling = true
 	}
 	return ps, nil
 }
@@ -341,19 +344,28 @@ func SetPlaybackField(ctx context.Context, rdb *redis.Client, session any, field
 	return rdb.HSet(ctx, SessionKey(session, "state"), field, value).Err()
 }
 
+// radioFillingTTL bounds how long a crashed refill can keep the single-flight
+// marker alive.
+const radioFillingTTL = 5 * time.Minute
+
+func radioFillingLockKey(session any) string {
+	return SessionKey(session, "radio_filling")
+}
+
 // ClaimRadioFilling atomically marks a radio refill as in flight. It returns
 // false when another refill already owns the flag, so two concurrent requests
-// can never both hit the provider and append the same picks.
+// can never both hit the provider and append the same picks. The marker is a
+// dedicated key with a TTL, NOT a hash field: old state hashes contain a
+// radio_filling="0" field, and a HSetNX on the hash would fail on them forever.
 func ClaimRadioFilling(ctx context.Context, rdb *redis.Client, session any) bool {
-	ok, err := rdb.HSetNX(ctx, SessionKey(session, "state"), "radio_filling", "1").Result()
+	ok, err := rdb.SetNX(ctx, radioFillingLockKey(session), "1", radioFillingTTL).Result()
 	return err == nil && ok
 }
 
 // ClearRadioFilling releases the single-flight marker claimed by
-// ClaimRadioFilling. The field is deleted (not set to "0") so the next
-// HSetNX claim succeeds.
+// ClaimRadioFilling.
 func ClearRadioFilling(ctx context.Context, rdb *redis.Client, session any) error {
-	return rdb.HDel(ctx, SessionKey(session, "state"), "radio_filling").Err()
+	return rdb.Del(ctx, radioFillingLockKey(session)).Err()
 }
 
 // ---------- Votes (rooms only) ----------

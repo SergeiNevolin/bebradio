@@ -160,3 +160,41 @@ func TestSessionLockSerializes(t *testing.T) {
 	}
 	u3()
 }
+
+// Regression: a state hash saved by the old version contains radio_filling="0"
+// (or "1"). The refill single-flight marker is a separate TTL key now, so an
+// old field can never block the next claim forever.
+func TestClaimRadioFillingIgnoresLegacyHashField(t *testing.T) {
+	mr := miniredis.RunT(t)
+	rdb := redis.NewClient(&redis.Options{Addr: mr.Addr()})
+	ctx := context.Background()
+	session := "LEGACYSTREAM"
+
+	if err := SetPlaybackField(ctx, rdb, session, "radio_filling", "0"); err != nil {
+		t.Fatal(err)
+	}
+	ps, _ := GetPlayback(ctx, rdb, session)
+	if ps == nil || ps.RadioFilling {
+		t.Fatal("legacy '0' hash field must not be treated as filling")
+	}
+	if !ClaimRadioFilling(ctx, rdb, session) {
+		t.Fatal("claim must succeed despite the legacy '0' field")
+	}
+	ps, _ = GetPlayback(ctx, rdb, session)
+	if !ps.RadioFilling {
+		t.Fatal("expected filling after claim")
+	}
+	if ClaimRadioFilling(ctx, rdb, session) {
+		t.Fatal("second claim must fail while the first is in flight")
+	}
+	if err := ClearRadioFilling(ctx, rdb, session); err != nil {
+		t.Fatal(err)
+	}
+	ps, _ = GetPlayback(ctx, rdb, session)
+	if ps.RadioFilling {
+		t.Fatal("expected not filling after clear")
+	}
+	if !ClaimRadioFilling(ctx, rdb, session) {
+		t.Fatal("claim after clear must succeed")
+	}
+}
