@@ -6,7 +6,7 @@ type RoomRepository interface {
 	Save(room *entity.Room) error
 	FindByID(id string) (*entity.Room, error)
 	Delete(id string) error
-	ListPublic() ([]map[string]any, error)
+	ListPublic(includePrivate ...bool) ([]map[string]any, error)
 	RecordVisit(userID, roomID string) error
 	RecentRooms(userID string, limit int) ([]map[string]any, error)
 }
